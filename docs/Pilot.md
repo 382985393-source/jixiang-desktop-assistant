@@ -1,6 +1,6 @@
 # Page guide · 本页指引
 
-**1.0.0-rc.2 · Optional pilot / 独立可选试点**
+**1.0.0-rc.3 · Optional pilot / 独立可选试点**
 
 ## English
 

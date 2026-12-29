@@ -121,6 +121,7 @@
        <StackPanel Grid.Column="2"><TextBlock Text="视觉与截图" Style="{StaticResource Label}"/><ComboBox x:Name="Vision" AutomationProperties.Name="视觉与截图"/></StackPanel>
        <StackPanel Grid.Column="4"><TextBlock Text="语音听写" Style="{StaticResource Label}"/><ComboBox x:Name="Speech" AutomationProperties.Name="语音听写"/></StackPanel>
       </Grid>
+      <TextBlock Text="即象桌面助手 · © 2026 Jixiang Desktop Assistant contributors · 社区许可 1.0" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#52716B" FontSize="12"/>
       <TextBlock Text="F8 口令始终在本机识别。听写只转为文字。" Margin="0,9,0,0" Foreground="#52716B" FontSize="12"/>
      </StackPanel>
     </Border>

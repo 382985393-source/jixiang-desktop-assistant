@@ -3,6 +3,7 @@ const get = id => document.getElementById(id)
 let en = !navigator.language.startsWith('zh'), rows = [], port, selected = 0, state = 'opening'
 const t = (zh, english) => en ? english : zh
 function render() {
+  get('credit').textContent = t('即象桌面助手 · 社区许可 1.0', 'Jixiang Desktop Assistant · Community License 1.0') + ' · © 2026 Jixiang Desktop Assistant contributors'
   document.documentElement.lang = en ? 'en' : 'zh-CN'
   get('title').textContent = t('本页指引', 'Page guide')
   get('language').textContent = en ? '中文' : 'English'

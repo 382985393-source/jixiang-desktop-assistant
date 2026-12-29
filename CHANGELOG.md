@@ -1,3 +1,15 @@
+## v1.0.0-rc.3 · 2026-12-29 · 许可与署名 / License and attribution
+
+- 即象桌面助手采用社区许可 1.0，源码可见。原项目署名见「模型设置」底部和网页指引页脚。
+- 个人及企业内部使用、学习、修改和免费分享均免费。收费转售、收费捆绑、换皮销售及付费 SaaS 需另行书面商业授权。可选官方增值服务可收费。
+- 修改版保留署名和许可，须标注非官方。旧版 v1.0.0-rc.2 和更早版本仍按 MIT 授权，第三方条款不变。仅更新许可、署名及配套发布文件。
+- 本版提供候选版源码，需运行 build.cmd 自行构建。
+
+- Jixiang Desktop Assistant adopts the source-available Community License 1.0. See the bottom of Model settings and the page guide footer for attribution.
+- Personal use, internal business use, study, modification and free sharing are free. Paid resale, paid bundles, rebranding for sale and paid SaaS require a separate written commercial license. Optional official services may cost extra.
+- Keep notices and credit, and mark modified versions unofficial. Releases through v1.0.0-rc.2 retain MIT terms. Third-party terms are unchanged. Only licensing, attribution and related release files changed.
+- Source candidate only. Run build.cmd to build both Windows launchers.
+
 # 1.0.0-rc.2 · Jixiang Desktop Assistant · 2026-12-29
 
 Windows x64 **source prerelease**. Extract the source ZIP, run `build.cmd` with .NET Framework 4.8 and open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The older v0.3.0 portable ZIP is a separate download. No new executable or speech model is attached.

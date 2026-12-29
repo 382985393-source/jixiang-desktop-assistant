@@ -62,6 +62,7 @@ namespace Jixiang
             {"模型名","Model name"},
             {"模型服务","Model service"},
             {"模型设置","Model settings"},
+            {"即象桌面助手 · © 2026 Jixiang Desktop Assistant contributors · 社区许可 1.0","© 2026 Jixiang Desktop Assistant contributors · Community License 1.0"},
             {"添加待办","Add a task"},
             {"清除","Clear"},
             {"清除截图","Clear image"},

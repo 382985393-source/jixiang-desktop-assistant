@@ -18,7 +18,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("Jixiang Desktop Assistant")]
 [assembly: AssemblyProduct("Jixiang Desktop Assistant")]
 [assembly: AssemblyVersion("1.0.0.2")]
-[assembly: AssemblyInformationalVersion("1.0.0-rc.2")]
+[assembly: AssemblyInformationalVersion("1.0.0-rc.3")]
 
 namespace Jixiang
 {

@@ -1,10 +1,10 @@
 # 即象桌面助手 · Jixiang Desktop Assistant
 
-**Windows x64 · 1.0.0-rc.2 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
+**Windows x64 · 1.0.0-rc.3 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
 
 [Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
 
-[中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [MIT](LICENSE)
+[中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [Community License 1.0](LICENSE)
 
 **Voice control for one Windows window.** Pick a window, inspect its controls, then say or type the action. Jixiang Desktop Assistant uses Windows UI Automation to invoke buttons, fill fields and toggle checkboxes without moving the pointer. Basic commands and speech recognition work offline. Choose the English or Simplified Chinese edition. Both include a language switch.
 
@@ -12,7 +12,15 @@
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
-## Build 1.0.0-rc.2 from source
+## License and attribution
+
+**v1.0.0-rc.3 · Source available** · [Community License 1.0](LICENSE) · [Attribution and prior MIT notice](NOTICE.md)
+
+Personal use, learning, modification, internal business use and free sharing are free of charge. Paid resale, rebranding for sale, bundling with a paid product and paid SaaS require a separate written commercial license. Optional official services may cost extra. Use this repository’s Issues to request a private contact channel. Do not post sensitive information.
+
+See the bottom of Model settings and the page guide footer for attribution. Modified versions must retain the original name, visible copyright credit, license and notices, describe changes and be labeled unofficial. Do not impersonate the project or misuse its name or logo. Prior MIT grants and third-party terms remain unchanged.
+
+## Build 1.0.0-rc.3 from source
 
 Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 

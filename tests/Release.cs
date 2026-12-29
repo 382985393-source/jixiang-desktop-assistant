@@ -24,7 +24,7 @@ namespace Jixiang
             var p=new Preferences();
             var app=(AssemblyInformationalVersionAttribute)Assembly.GetExecutingAssembly()
                 .GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute),false).Single();
-            Gate(1,app.InformationalVersion=="1.0.0-rc.2" && Ui.T("即象桌面助手")==Ui.Pick("即象桌面助手","Jixiang Desktop Assistant"));
+            Gate(1,app.InformationalVersion=="1.0.0-rc.3" && Ui.T("即象桌面助手")==Ui.Pick("即象桌面助手","Jixiang Desktop Assistant"));
             Gate(2,p.Engine==0 && p.Shortcut==0 && p.QuickMode==0 &&
                 VoiceCheck.Readiness(1,"en",false).Contains(LocalSpeech.Present(1)?Ui.Pick("待检查","Unchecked"):Ui.Pick("需安装","Install")) &&
                 VoiceCheck.Readiness(0,"en",false).Length>0);

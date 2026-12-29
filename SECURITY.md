@@ -2,7 +2,7 @@
 
 The desktop program runs as the current user. It does not install a service, request elevation, bind a listening port, register a global input hook, launch a shell or retry actions automatically. The build and test programs are separate. Tests start another copy of the test fixture and a temporary loopback HTTP server.
 
-## Version 1.0.0-rc.2
+## Version 1.0.0-rc.3
 
 - A global shortcut is optional and off by default. It uses Windows hotkey registration without keyboard hooks. The current-window modes inspect the foreground target on demand, without taking pictures or calling configured models. The numbered overlay does not accept input. Anyone looking at your screen can see the preview.
 - Choosing a voice shortcut authorizes up to ten seconds of local audio each time you press it. Press again to finish or switch windows to cancel. A microphone trial records up to five seconds. The synthetic sample uses no microphone. Stop during offline recognition discards late output. Spoken stops apply after recognition.
@@ -10,7 +10,7 @@ The desktop program runs as the current user. It does not install a service, req
 - Guarded writing requires a stable, readable, empty, labelled, single-line native Edit control and a separate confirmation. A focus, process, window, label or value change can block a write. Checks and the write are separate operations. Verify the target yourself. A readback mismatch or timeout after dispatch requires review. There is no automatic retry or submit. Disable the shortcut in shared environments.
 - A dry run uses current control data. Saved routines retain fingerprints, action order, optional pin, phrase and language. Draft text, microphone samples and prior permissions are excluded. A configuration without a shortcut defaults to off.
 
-## 中文 · 1.0.0-rc.2
+## 中文 · 1.0.0-rc.3
 
 - 全局快捷键默认关闭，通过系统注册，无键盘钩子。仅在主动唤起时识别当前窗口，快捷模式不截图、不请求已配置的模型。标记层不接收输入。旁人可能看见预览。
 - 选择语音快捷模式后，每次按键最多在本机录音 10 秒，再按结束，切窗取消。主动试说最长 5 秒，无麦演练不收音。离线推理期间停止会丢弃晚到的结果。口头停止要等识别完成才生效。

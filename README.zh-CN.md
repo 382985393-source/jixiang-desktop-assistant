@@ -1,6 +1,6 @@
 # 即象桌面助手
 
-**Windows x64 · 1.0.0-rc.2 候选版源码**　GitHub 的 Source code ZIP 需要先构建。启动后请核对标题栏版本号。首次启动不联网，不下载语音包，不打开麦克风。
+**Windows x64 · 1.0.0-rc.3 候选版源码**　GitHub 的 Source code ZIP 需要先构建。启动后请核对标题栏版本号。首次启动不联网，不下载语音包，不打开麦克风。
 
 [旧版免安装 ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) 适合直接运行旧版本。运行 `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` 核对旧版 SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`。新旧版本分目录保存，回退时打开原目录。
 
@@ -9,6 +9,14 @@
 即象桌面助手是一个开源的 Windows 语音控制工具。选定窗口后，可以用中文点击按钮、填写输入框、勾选、选择、展开或滚动。通过 Windows UI 自动化接口操作控件，不移动系统鼠标。基础指令和语音识别可离线使用。
 
 ![选窗口、确认两项操作、按口令执行](docs/voice.svg)
+
+## 许可与署名
+
+**v1.0.0-rc.3 · 源码可见**　[社区许可 1.0](LICENSE) · [版权与历史 MIT 声明](NOTICE.md)
+
+个人使用、学习、修改、企业内部自用和免费分享均免费。收费转售、换皮销售、随收费产品打包或提供付费 SaaS 须事先取得书面商业授权。官方增值服务可单独收费。请在本仓库 Issues 索取私下联系方式，勿公开敏感信息。
+
+请在「模型设置」底部和网页指引页脚查看署名。修改版须保留原项目名、可见版权署名、许可及声明，说明修改并标注非官方，不得冒用名称或 Logo。既有 MIT 授权与第三方条款不变。
 
 ## 从源码构建
 
@@ -109,4 +117,4 @@ F8 口令始终在本机识别。指定转写服务后，点「模型听写」�
 - **操作已发出**。只表示已调用应用接口。不要据此判断提交成功，也不要盲目重试。Esc 无法撤回已经发出的操作和请求。
 - **测试**。在源码目录运行 `.\build.cmd out test`。测试使用独立窗口、本机模拟服务和合成语音，不使用麦克风。合成语音项目依本机语言包决定是否执行。
 
-本项目参考了 [Freefall](https://github.com/walidboulanouar/freefall) 的语音和屏幕交互思路，使用 C# 独立实现。当前仅支持 Windows。采用 [MIT 许可证](LICENSE)。
+本项目参考了 [Freefall](https://github.com/walidboulanouar/freefall) 的语音和屏幕交互思路，使用 C# 独立实现。当前仅支持 Windows。采用 [社区许可 1.0](LICENSE)。
