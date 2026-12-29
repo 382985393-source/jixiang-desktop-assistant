@@ -20,7 +20,7 @@ namespace Jixiang
         public long Started;
         public string Title, App;
         public bool Practice { get { return Window==IntPtr.Zero; } }
-        public string Display { get {return Practice ? "练习窗口 · 今日清单" : App+"  /  "+Title;} }
+        public string Display { get {return Practice ? Ui.T("练习窗口 · 今日清单") : App+"  /  "+Title;} }
         public override string ToString() {return Display;}
     }
 
@@ -74,7 +74,7 @@ namespace Jixiang
         public static void Verify(Target t) {
             var now=Inspect(t.Window);
             if (now==null || t.Pid!=now.Pid || t.Started!=now.Started || t.Title!=now.Title || t.App!=now.App)
-                throw new Notice("窗口已改变、最小化或不可用。请重新选择。");
+                throw new Notice(Ui.T("窗口已改变、最小化或不可用。请重新选择。"));
         }
         static bool Has(AutomationElement e,AutomationPattern p) {
             object value;
@@ -105,8 +105,8 @@ namespace Jixiang
                 ((ScrollPattern)obj).Current.VerticallyScrollable) kind="scroll";
             if (kind==null) return null;
             string label=(a.Name??"").Trim();
-            if (label=="" && kind=="write") label="输入框";
-            if (label=="" && kind=="scroll") label="滚动区";
+            if (label=="" && kind=="write") label=Ui.T("输入框");
+            if (label=="" && kind=="scroll") label=Ui.T("滚动区");
             if (Rules.Protected(label)) return null;
             int[] runtime=e.GetRuntimeId();
             if (runtime==null || runtime.Length==0) return null;
@@ -156,7 +156,7 @@ namespace Jixiang
         static Rect Area(Target t) {
             Box b;
             if (!GetWindowRect(t.Window,out b) || b.Right<=b.Left || b.Bottom<=b.Top)
-                throw new Notice("无法读取窗口大小。");
+                throw new Notice(Ui.T("无法读取窗口大小。"));
             return new Rect(b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top);
         }
         public static Frame Read(Target t,bool image,CancellationToken token) {
@@ -164,17 +164,17 @@ namespace Jixiang
             Verify(t);
             var box=Area(t);
             var root=AutomationElement.FromHandle(t.Window);
-            if (root.Current.ProcessId!=t.Pid || root.Current.IsPassword) throw new Notice("窗口不支持安全读取。");
+            if (root.Current.ProcessId!=t.Pid || root.Current.IsPassword) throw new Notice(Ui.T("窗口不支持安全读取。"));
             var scan=new Scan(t,box,token);
             scan.Walk(root,0);
             token.ThrowIfCancellationRequested();
             Verify(t);
             if(image) {
                 if (scan.Sensitive || scan.Frame.Partial)
-                    throw new Notice("窗口含受保护内容或读取不全，已阻止截图。可仅使用控件。");
+                    throw new Notice(Ui.T("窗口含受保护内容或读取不全，已阻止截图。可仅使用控件。"));
                 scan.Frame.Picture=Capture(t,box);
                 Verify(t);
-                if (Area(t)!=box) throw new Notice("窗口已移动，请重新截图。");
+                if (Area(t)!=box) throw new Notice(Ui.T("窗口已移动，请重新截图。"));
             }
             token.ThrowIfCancellationRequested();
             return scan.Frame;
@@ -184,12 +184,12 @@ namespace Jixiang
         static byte[] Capture(Target t,Rect box) {
             int w=(int)box.Width,h=(int)box.Height;
             if (w<10 || h<10 || w>8000 || h>8000 || (long)w*h>18000000)
-                throw new Notice("窗口尺寸不适合截图，请调整大小。");
+                throw new Notice(Ui.T("窗口尺寸不适合截图，请调整大小。"));
             using (var image=new Bitmap(w,h,PixelFormat.Format24bppRgb)) {
                 using (var g=Graphics.FromImage(image)) {
                     var dc=g.GetHdc();
                     try {
-                        if (!PrintWindow(t.Window,dc,2)) throw new Notice("此窗口不支持截图。");
+                        if (!PrintWindow(t.Window,dc,2)) throw new Notice(Ui.T("此窗口不支持截图。"));
                     } finally { g.ReleaseHdc(dc); }
                 }
                 double scale=Math.Min(1,1440.0/Math.Max(w,h));
@@ -199,9 +199,9 @@ namespace Jixiang
                     var first=small.GetPixel(0,0);
                     for(int y=0;y<small.Height&&!varied;y+=9) for(int x=0;x<small.Width;x+=9)
                         if (small.GetPixel(x,y)!=first) {varied=true;break;}
-                    if(!varied) throw new Notice("截图空白，请改用控件列表。");
+                    if(!varied) throw new Notice(Ui.T("截图空白，请改用控件列表。"));
                     small.Save(buffer,ImageFormat.Png);
-                    if (buffer.Length>4000000) throw new Notice("截图太大，请缩小窗口。");
+                    if (buffer.Length>4000000) throw new Notice(Ui.T("截图太大，请缩小窗口。"));
                     return buffer.ToArray();
                 }
             }
@@ -212,10 +212,10 @@ namespace Jixiang
             var e=i.Element;
             if (e.Current.ProcessId!=t.Pid || e.Current.IsPassword || !e.Current.IsEnabled ||
                 e.Current.IsOffscreen || !Automation.Compare(AutomationElement.FromHandle(t.Window),Root(e,t)))
-                throw new Notice("目标不可用，请重新读取。");
+                throw new Notice(Ui.T("目标不可用，请重新读取。"));
             var last=Describe(e,i.Bounds);
             if (last==null || last.Identity!=step.Identity || last.Checked!=step.WasChecked)
-                throw new Notice("控件已变化，请重新预览。");
+                throw new Notice(Ui.T("控件已变化，请重新预览。"));
             Verify(t);
             token.ThrowIfCancellationRequested();
             switch(step.Verb) {
@@ -224,7 +224,7 @@ namespace Jixiang
                 case "check":case "uncheck":
                     var toggle=Pattern<TogglePattern>(e,TogglePattern.Pattern,token);
                     if(toggle.Current.ToggleState!=(step.Verb=="check"?ToggleState.Off:ToggleState.On))
-                        throw new Notice("勾选状态已变化，已停止。");
+                        throw new Notice(Ui.T("勾选状态已变化，已停止。"));
                     token.ThrowIfCancellationRequested();
                     toggle.Toggle(); break;
                 case "select":Pattern<SelectionItemPattern>(e,SelectionItemPattern.Pattern,token).Select();break;
@@ -233,7 +233,7 @@ namespace Jixiang
                         step.Verb=="up"?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);break;
                 case "expand":Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Expand();break;
                 case "collapse":Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Collapse();break;
-                default: throw new Notice("操作已阻止。");
+                default: throw new Notice(Ui.T("操作已阻止。"));
             }
         }
         static AutomationElement Root(AutomationElement e,Target t) {
@@ -243,7 +243,7 @@ namespace Jixiang
                 if (new IntPtr(e.Current.NativeWindowHandle)==t.Window) return e;
                 e=walk.GetParent(e);
             }
-            throw new Notice("控件不属于此窗口。");
+            throw new Notice(Ui.T("控件不属于此窗口。"));
         }
         static T Pattern<T>(AutomationElement e,AutomationPattern p,CancellationToken token) {
             T value=(T)e.GetCurrentPattern(p);

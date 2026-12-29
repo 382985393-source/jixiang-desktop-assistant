@@ -15,7 +15,8 @@ set "refs=/lib:"%fx%\WPF" /r:System.Xaml.dll,WindowsBase.dll,PresentationCore.dl
 "%out%\MakeIcon.exe" "%out%\Jixiang.ico" || exit /b 1
 set "app=%refs% /win32icon:"%out%\Jixiang.ico" /resource:src\Main.xml,Main.xml /resource:src\Settings.xml,Settings.xml src\*.cs"
 %compile% /target:winexe /out:"%out%\Jixiang.exe" %app% || exit /b 1
-echo Built Jixiang.exe
+%compile% /target:winexe /define:ENGLISH /out:"%out%\Jixiang.en.exe" %app% || exit /b 1
+echo Built Jixiang.exe [zh-CN] and Jixiang.en.exe [en]
 if /i not "%~2"=="test" goto done
 %compile% /target:exe /main:Jixiang.Tests /out:"%out%\Checks.exe" %app% tests\*.cs || exit /b 1
 "%out%\Checks.exe" || exit /b 1

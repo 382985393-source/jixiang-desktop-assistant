@@ -47,7 +47,7 @@ namespace Jixiang
                             }
                         }
                         try {var plan=await query;Check(code==200 && plan.Steps.Single().Id==2,"mock HTTP plan");}
-                        catch(Notice ex) {if(code==-2) Check(ex.Message.Contains("超时"),"timeout message");Check(code!=200 && code!=-1 && !ex.Message.Contains("private-"),"safe HTTP error "+code);}
+                        catch(Notice ex) {if(code==-2) Check(ex.Message.Contains(Ui.English?"timed out":"超时"),"timeout message");Check(code!=200 && code!=-1 && !ex.Message.Contains("private-") && (Ui.English ? ex.Message.All(c=>c<128):ex.Message.Any(c=>c>127)),"safe HTTP error "+code);}
                         catch(OperationCanceledException){Check(code==-1,"cancel HTTP");}
                         Check(!server.Pending(),"no redirect or retry");
                     } finally {server.Stop();}

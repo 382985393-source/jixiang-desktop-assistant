@@ -25,11 +25,11 @@ namespace Jixiang
                 !String.IsNullOrEmpty(u.Query) || !String.IsNullOrEmpty(u.Fragment) ||
                 endpoint.Contains("\\") || endpoint.Any(ch=>Char.IsWhiteSpace(ch) || Char.IsControl(ch)) ||
                 (u.Scheme!="https" && !(u.Scheme=="http" && (u.Host=="127.0.0.1" || u.Host=="[::1]"))))
-                throw new Notice("请输入完整 HTTPS 地址。本机 HTTP 仅支持 127.0.0.1 和 [::1]。");
+                throw new Notice(Ui.T("请输入完整 HTTPS 地址。本机 HTTP 仅支持 127.0.0.1 和 [::1]。"));
             if (String.IsNullOrWhiteSpace(model)||model.Length>120||model.Any(Char.IsControl))
-                throw new Notice("请填写模型名。");
+                throw new Notice(Ui.T("请填写模型名。"));
             if (key.Length>1024 || key.Any(ch=>ch<'!' || ch>'~'))
-                throw new Notice("请检查密钥是否含空格或特殊字符。");
+                throw new Notice(Ui.T("请检查密钥是否含空格或特殊字符。"));
             Address=u; Model=model; Key=key; Native=native;
         }
     }
@@ -53,7 +53,7 @@ namespace Jixiang
             return new JavaScriptSerializer { MaxJsonLength=cap,RecursionLimit=14 };
         }
         public static string Payload(Service service, Frame frame, string request) {
-            if (String.IsNullOrWhiteSpace(request)||request.Length>650) throw new Notice("请填写任务。");
+            if (String.IsNullOrWhiteSpace(request)||request.Length>650) throw new Notice(Ui.T("请填写任务。"));
             var data=new { request=request, controls=frame.Items.Select(i=>new {
                 id=i.Id, label=i.Label, ops=i.Actions.Split('|'), state=i.Checked,
                 box=frame.Picture==null ? null : new [] {(int)i.Bounds.X,(int)i.Bounds.Y,(int)i.Bounds.Width,(int)i.Bounds.Height}
@@ -79,7 +79,7 @@ namespace Jixiang
             } else packet["max_tokens"]=600;
             return json.Serialize(packet);
         }
-        static Notice Invalid() {return new Notice("模型没有返回可用的指令，请改写任务或使用本地指令。");}
+        static Notice Invalid() {return new Notice(Ui.T("模型没有返回可用的指令，请改写任务或使用本地指令。"));}
         static Map Object(object data) {
             var o=data as Map;
             if (o==null) throw Invalid();
@@ -126,10 +126,10 @@ namespace Jixiang
                 post.Content=new StringContent(Payload(service,f,request),Encoding.UTF8,"application/json");
                 try {
                     using (var response=await client.SendAsync(post,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false)) {
-                        if ((int)response.StatusCode==429) throw new Notice("请求过于频繁，请稍后再试。");
+                        if ((int)response.StatusCode==429) throw new Notice(Ui.T("请求过于频繁，请稍后再试。"));
                         if (response.StatusCode==HttpStatusCode.Unauthorized || response.StatusCode==HttpStatusCode.Forbidden)
-                            throw new Notice("请求未获许可，请检查模型设置。");
-                        if (!response.IsSuccessStatusCode) throw new Notice("模型请求失败，请检查服务和配置。");
+                            throw new Notice(Ui.T("请求未获许可，请检查模型设置。"));
+                        if (!response.IsSuccessStatusCode) throw new Notice(Ui.T("模型请求失败，请检查服务和配置。"));
                         using (ct.Register(response.Dispose))
                         using (var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                         using (var buffer=new MemoryStream()) {
@@ -144,7 +144,7 @@ namespace Jixiang
                     }
                 } catch(Notice) {throw;} catch(Exception) {
                     token.ThrowIfCancellationRequested();
-                    throw new Notice(ct.IsCancellationRequested?"等待超时，未自动重试。":"连接中断，请检查模型服务。");
+                    throw new Notice(ct.IsCancellationRequested?Ui.T("等待超时，未自动重试。"):Ui.T("连接中断，请检查模型服务。"));
                 }
             }
         }

@@ -21,9 +21,9 @@ namespace Jixiang
             get { return Kind == "check" ? "check|uncheck" : Kind == "scroll" ? "up|down" : Kind; }
         }
         public string Caption {
-            get { return Kind=="check" ? (Checked==true?"已勾选":"未勾选") :
-                         Kind=="write"?"输入框":Kind=="select"?"选项":Kind=="scroll"?"滚动区":
-                         Kind=="expand"?"可展开":Kind=="collapse"?"可收起":"按钮"; }
+            get { return Kind=="check" ? (Checked==true?Ui.T("已勾选"):Ui.T("未勾选")) :
+                         Kind=="write"?Ui.T("输入框"):Kind=="select"?Ui.T("选项"):Kind=="scroll"?Ui.T("滚动区"):
+                         Kind=="expand"?Ui.T("可展开"):Kind=="collapse"?Ui.T("可收起"):Ui.T("按钮"); }
         }
         public string Identity { get { return Kind+"\n"+Key+"\n"+Label; } }
         public string Number { get {return Id.ToString("00",CultureInfo.InvariantCulture);} }
@@ -39,13 +39,13 @@ namespace Jixiang
         public int Width, Height;
         public void Add(Item i) { i.Id=Items.Count+1; Items.Add(i); }
         public Item ById(int id) {
-            if (id < 1 || id > Items.Count) throw new Notice("编号已失效，请重新读取窗口。");
+            if (id < 1 || id > Items.Count) throw new Notice(Ui.T("编号已失效，请重新读取窗口。"));
             return Items[id-1];
         }
         public Item Resolve(Step step) {
             var same=Items.Where(i=>i.Identity==step.Identity).ToList();
             if (same.Count!=1 || same[0].Checked!=step.WasChecked)
-                throw new Notice("目标或勾选状态已变化。请检查窗口后重新预览。");
+                throw new Notice(Ui.T("目标或勾选状态已变化。请检查窗口后重新预览。"));
             Rules.Allow(same[0],step.Verb,step.Value);
             return same[0];
         }
@@ -62,10 +62,10 @@ namespace Jixiang
             WasChecked=item.Checked; Id=item.Id;
         }
         public string Title { get {
-            string op=Rules.Chinese(Verb);
+            string op=Ui.T(Rules.Chinese(Verb));
             return op+"  "+Label+"  ·  #"+Id;
         } }
-        public string Detail { get { return Verb=="write"?"替换为「"+Value+"」":""; } }
+        public string Detail { get { return Verb=="write"?(Ui.English?"Replace with “"+Value+"”":"替换为「"+Value+"」"):""; } }
     }
 
     static class Rules
@@ -83,16 +83,16 @@ namespace Jixiang
                 Regex.IsMatch(joined,@"\d{12,}|https?:|file:|@|^javascript:");
         }
         public static void Allow(Item item,string op,string text) {
-            if (Protected(item.Label)) throw new Notice("此控件可能涉及敏感操作，请手动处理。");
+            if (Protected(item.Label)) throw new Notice(Ui.T("此控件可能涉及敏感操作，请手动处理。"));
             if (!item.Actions.Split('|').Contains(op) || String.IsNullOrEmpty(op))
-                throw new Notice("控件不支持这项操作。");
+                throw new Notice(Ui.T("控件不支持这项操作。"));
             if (op=="write") {
                 if (String.IsNullOrWhiteSpace(text) || text.Length>320 || BadText.IsMatch(text) ||
                     Regex.IsMatch(text,@"(?i)^\s*(javascript:|data:|file:|ms-[a-z]+:)|密码|验证码|私钥|password|otp\b|api[_ -]?key|\d{12,}"))
-                    throw new Notice("请使用 1 至 320 个普通字符，敏感内容请手动输入。");
-            } else if (text!="") throw new Notice("操作包含多余参数，已拦截。");
+                    throw new Notice(Ui.T("请使用 1 至 320 个普通字符，敏感内容请手动输入。"));
+            } else if (text!="") throw new Notice(Ui.T("操作包含多余参数，已拦截。"));
             if ((op=="check" && item.Checked==true) || (op=="uncheck" && item.Checked==false))
-                throw new Notice("目标已是指定状态，无需切换。");
+                throw new Notice(Ui.T("目标已是指定状态，无需切换。"));
         }
         public static string Chinese(string op) {
             switch (op) {
@@ -105,7 +105,7 @@ namespace Jixiang
                 case "down":return "向下滚动";
                 case "expand":return "展开";
                 case "collapse":return "收起";
-                default:throw new Notice("不支持此动作。");
+                default:throw new Notice(Ui.T("不支持此动作。"));
             }
         }
     }
@@ -131,23 +131,51 @@ namespace Jixiang
             if (s.Length==3 && s[1]=='十') return 10*nums.IndexOf(s[0])+nums.IndexOf(s[2]);
             return -1;
         }
+        static readonly string[] Cardinal={"one","two","three","four","five","six","seven","eight","nine","ten"};
+        static readonly string[] Ordinal={"first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"};
+        internal static string SpokenNumber(int id,bool ordinal) {return (ordinal?Ordinal:Cardinal)[id-1];}
         static Item Find(Frame f,string target,string op) {
             string key=Norm(target.Trim(' ','“','”','「','」','"'));
             var m=Regex.Match(key,@"^(?:第|编号|#)?([0-9一二三四五六七八九十]{1,3})(?:号|个)?$");
-            if (m.Success) return f.ById(Number(m.Groups[1].Value));
+            if (m.Success) {
+                int id=Number(m.Groups[1].Value);
+                if(!key.StartsWith("#") && f.Items.Any(i=>i.Id!=id && Norm(i.Label)==key))
+                    throw new Notice(Ui.English?"A name looks like a number. Use # and its position.":"名称与编号冲突，请用 # 加编号。");
+                return f.ById(id);
+            }
+            if(Regex.IsMatch(target,@"^[A-Za-z ]+$")) {
+                string phrase=Regex.Replace(target.Trim().ToLowerInvariant(),@"\s+"," ");
+                int j=Array.IndexOf(Cardinal,phrase);
+                if(j<0)j=Array.IndexOf(Ordinal,Regex.Replace(Regex.Replace(phrase,@"^the ",""),@" (button|item|checkbox)$",""));
+                if(j>=0) {
+                    if(f.Items.Any(i=>i.Id!=j+1 && Norm(i.Label)==key))
+                        throw new Notice(Ui.English?"Name and number conflict. Use # and a number.":"名称与编号冲突，请用 # 加编号。");
+                    if(phrase.EndsWith(" button") || phrase.EndsWith(" checkbox")) {
+                        string kind=phrase.EndsWith(" button")?"click":"check";
+                        var match=f.Items.Where(i=>i.Kind==kind).Skip(j).FirstOrDefault();
+                        if(match==null)throw new Notice(Ui.English?"No control at that position.":"没有匹配的控件。");
+                        return match;
+                    }
+                    return f.ById(j+1);
+                }
+            }
             var opts=f.Items.Where(i=>i.Actions.Split('|').Contains(op) && (key=="" || Norm(i.Label)==key)).ToArray();
-            if (opts.Length>1) throw new Notice("有多个匹配项，请指定编号。");
-            if (opts.Length!=1) throw new Notice("没有匹配控件，请核对名称、编号和动作。");
+            if (opts.Length>1) throw new Notice(Ui.T("有多个匹配项，请指定编号。"));
+            if (opts.Length!=1) throw new Notice(Ui.T("没有匹配控件，请核对名称、编号和动作。"));
             return opts[0];
         }
         static Step ParseOne(Frame f,string line) {
             line=line.Trim().TrimEnd('。','！').Trim();
             var m=Input.Match(line);
             if (m.Success) return new Step(Find(f,m.Groups[1].Value,"write"),"write",m.Groups[2].Value.Trim());
+            m=Regex.Match(line,@"^(?:type|write)\s+into\s+(#\d+)\s+(.+)$",RegexOptions.IgnoreCase);
+            if(m.Success)return new Step(Find(f,m.Groups[1].Value,"write"),"write",m.Groups[2].Value.Trim());
+            if(Regex.IsMatch(line,@"^(?:type|write)\s+into\b",RegexOptions.IgnoreCase))
+                throw new Notice(Ui.English?"Add text after the field number.":"请在编号后填写内容。");
             m=Regex.Match(line,@"^(?:type|write)\s+(.+?)(?:\s+into\s+(.+))?$",RegexOptions.IgnoreCase);
             if (m.Success) return new Step(Find(f,m.Groups[2].Value,"write"),"write",m.Groups[1].Value);
             m=Action.Match(line);
-            if (!m.Success) throw new Notice("请用“点击 名称”“勾选 编号”或“输入 内容”。复杂任务可用模型。");
+            if (!m.Success) throw new Notice(Ui.T("请用“点击 名称”“勾选 编号”或“输入 内容”。复杂任务可用模型。"));
             string op;
             switch (m.Groups[1].Value.ToLowerInvariant()) {
                 case "check":case "勾选":case "选中":case "勾上":op="check";break;
@@ -160,21 +188,21 @@ namespace Jixiang
                 default:op="click";break;
             }
             string arg=m.Groups[2].Value;
-            if (arg=="" && op!="up" && op!="down") throw new Notice("请指定名称或编号。");
+            if (arg=="" && op!="up" && op!="down") throw new Notice(Ui.T("请指定名称或编号。"));
             return new Step(Find(f,arg,op),op);
         }
         public static List<Step> Parse(Frame f,string text) {
-            if (String.IsNullOrWhiteSpace(text)||text.Length>650) throw new Notice("指令长度为 1 至 650 个字符。");
+            if (String.IsNullOrWhiteSpace(text)||text.Length>650) throw new Notice(Ui.T("指令长度为 1 至 650 个字符。"));
             string[] lines=Regex.Split(text,@"\s*(?:[；;\r\n]+|[，,]?\s*然后(?:再)?|[，,]再|\s+then\s+)\s*", RegexOptions.IgnoreCase);
-            if (lines.Length>6) throw new Notice("一次最多执行 6 步。");
+            if (lines.Length>6) throw new Notice(Ui.T("一次最多执行 6 步。"));
             var result=lines.Select(line=>ParseOne(f,line)).ToList();
             CheckPlan(result);
             return result;
         }
         public static void CheckPlan(List<Step> steps) {
-            if(steps.Count<1 || steps.Count>6) throw new Notice("需要 1 至 6 步操作。");
+            if(steps.Count<1 || steps.Count>6) throw new Notice(Ui.T("需要 1 至 6 步操作。"));
             if(steps.Select(s=>s.Identity).Distinct().Count()!=steps.Count)
-                throw new Notice("同一控件请分次操作，避免重复执行。");
+                throw new Notice(Ui.T("同一控件请分次操作，避免重复执行。"));
         }
     }
 }

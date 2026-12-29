@@ -39,9 +39,11 @@ namespace Jixiang
             try {
                 Logic();
                 Network().GetAwaiter().GetResult();
+                Ui.English=true;
+                try {Network().GetAwaiter().GetResult();} finally {Ui.English=false;}
                 TestSpeech();
                 TestDesktop();
-                Ui();
+                TestUi();
                 Console.WriteLine("OK "+count+" passed");return 0;
             } catch(Exception e) {
                 Console.Error.WriteLine("Checks stopped after "+count+" ("+e.GetType().Name+").");return 1;
@@ -253,12 +255,12 @@ namespace Jixiang
                     list.SelectedItems.Add(items.Single(i=>i.Kind=="check"));
                     list.SelectedItems.Add(items.Single(i=>i.Kind=="click"));
                     Check(s.Find<Button>("Arm").IsEnabled,"multi-select approval available");
-                    Render(s,"window");
+                    Render(s,Ui.English?"en-window":"window");
                     press("Capture");
                     Until(()=>picker.IsEnabled && s.Find<Border>("Photo").IsVisible,"single-window preview");
                     press("Discard");
                     Check(!s.Find<Border>("Photo").IsVisible && s.Find<Canvas>("ImageCanvas").Children.Count==0,"discard screenshot");
-                    task.Text="在新待办输入 hello，然后勾选整理照片";
+                    task.Text=Ui.English?"Type into #1 hello then check #2":"在新待办输入 hello，然后勾选整理照片";
                     press("Preview");press("Run");
                     Until(()=>picker.IsEnabled && s.Find<Button>("Run").IsVisible,"next step waits");
                     Check(!list.Items.Cast<Item>().Any(i=>i.Checked==true),"no silent step two");
@@ -273,7 +275,20 @@ namespace Jixiang
                 }
             }
         }
-        static void Ui() {
+        static void CheckConsent(Shell s) {
+            var endpoint=new Service("https://example.invalid/plan","vision-demo","dummy",false);
+            var w=s.ReviewRequest(endpoint,Sample(),"Sample task");
+            var root=(DockPanel)w.Content;
+            var buttons=(StackPanel)root.Children[0];
+            var header=(StackPanel)root.Children[1];
+            string copy=String.Join(" ",header.Children.Cast<TextBlock>().Select(i=>i.Text));
+            Check(w.Title==(Ui.English?"Review request":"核对本次发送"),"localized consent title");
+            Check((bool)((Button)buttons.Children[0]).IsDefault && ((Button)buttons.Children[1]).Content.ToString()==(Ui.English?"Send once":"仅发送这一次"),"localized one-time action, cancel by default");
+            Check(copy.Contains("vision-demo") && copy.Contains(Ui.English?"No image":"不含截图") &&
+                copy.Contains(Ui.English?"Configured key included":"附带所填密钥") && !copy.Contains("dummy"),"localized disclosure hides key");
+            w.Close();
+        }
+        static void TestUi() {
             var app=new Application();
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
@@ -283,6 +298,7 @@ namespace Jixiang
             s.View.ShowActivated=false;s.View.ShowInTaskbar=false;s.View.Show();Pump(180);
             Action<string> press=name=>s.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Render(s,"home");
+            CheckConsent(s);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"startup");
             Check(Shell.Load("Settings.xml").FindName("Endpoint")!=null,"settings UI");
             press("Preview");Pump(80);Render(s,"preview");
@@ -302,6 +318,55 @@ namespace Jixiang
             press("Run");press("Stop");Pump(450);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("1 / 3"),"stop prevents next action");
             UiTarget(s,press);
+            s.View.Width=1010;s.View.Height=694;
+            press("Reset");press("Locale");Pump(220);
+            s=Shell.Current;
+            Check(Ui.English && s.View.Title=="Jixiang Desktop Assistant","switch to English");
+            Check(s.Find<Button>("Preview").Content.ToString()=="Preview","English buttons");
+            Check(s.Find<TextBox>("Request").Text=="Check Photos then check Subtitles","English example");
+            Render(s,"en-home");
+            CheckConsent(s);
+            press("Preview");Pump(120);Render(s,"en-preview");
+            Check(s.Find<Button>("Run").Content.ToString()=="Run 2 steps","English approval");
+            press("Run");Until(()=>s.Find<TextBlock>("Count").Text=="Done  2 / 3" && s.Find<Button>("Preview").IsEnabled,"English two steps");
+            press("Sample2");press("Preview");press("Run");
+            Until(()=>s.Find<TextBlock>("Count").Text=="Done  2 / 4" && s.Find<Button>("Preview").IsEnabled,"English fill and click");
+            s.Find<TextBox>("Request").Text="click #99";press("Preview");
+            Check(s.Find<TextBlock>("Status").Text.Contains("Refresh"),"English error message");
+            var settings=Shell.Load("Settings.xml");
+            Check(settings.Title=="Model settings" && ((Button)settings.FindName("Cancel")).Content.ToString()=="Cancel","English model settings");
+            Check(s.ReviewVoice("sample").Title=="Review voice permissions","English voice confirmation");
+            var eng=new Frame();
+            eng.Add(new Item{Label="Sort photos",Kind="check",Key="t",Checked=false});
+            eng.Add(new Item{Label="Task",Kind="write",Key="e"});
+            Check(Commands.Parse(eng,"Type into #2 Hello")[0].Value=="Hello","English field number");
+            eng.Add(new Item{Label="Add",Kind="click",Key="b"});
+            Check(Commands.Parse(eng,"check one")[0].Id==1,"spoken cardinal");
+            Check(Commands.Parse(eng,"click the first button")[0].Id==3,"spoken ordinal across types");
+            eng.Add(new Item{Label="Open",Kind="click",Key="next"});
+            Check(Commands.Parse(eng,"click the second button")[0].Id==4,"spoken second button");
+            Check(Voice.Phrases(eng,false).Contains("click the first button"),"ordinal grammar");
+            var named=Sample();
+            named.Items[1].Label="One";
+            Reject(()=>Commands.Parse(named,"click one"),"ambiguous number name");
+            Check(Commands.Parse(named,"click #2")[0].Id==2,"explicit numbered target");
+            Check(Voice.Phrases(eng,false).Contains("check Sort photos"),"English speech phrases");
+            var pass=new VoicePass(new Target{Window=new IntPtr(9)},eng,Commands.Parse(eng,"Check 1"));
+            Check(pass.Use(pass.Window,"Check Sort photos",0.98f).Verb=="check","English voice approval");
+            Reject(()=>pass.Use(pass.Window,"Check Sort photos",0.98f),"English approval consumed");
+            if(!SpeechRecognitionEngine.InstalledRecognizers().Any(r=>r.Culture.TwoLetterISOLanguageName=="en")) {
+                try {using(Voice.Create(eng,false)) {Check(false,"unexpected language fallback");}}
+                catch(Notice ex) {Check(ex.Message.Contains("English speech"),"missing English speech pack reported");}
+                Console.WriteLine("SKIP en speech audio: recognition pack missing");
+            } else {using(Voice.Create(eng,false))Check(true,"English speech grammar loaded");}
+            UiTarget(s,press);
+            s.View.Width=s.View.MinWidth;s.View.Height=s.View.MinHeight;
+            press("Reset");press("Preview");Pump(100);Render(s,"en-compact");
+            Check(s.Find<Button>("Run").ActualHeight>=35 && s.Find<Button>("Stop").ActualHeight>25,"compact English controls");
+            s.Find<TextBox>("TaskInput").Text="Keep me";
+            press("Locale");Pump(200);s=Shell.Current;
+            Check(!Ui.English && s.View.Title=="即象桌面助手" && s.Find<TextBox>("TaskInput").Text=="Keep me","switch back, preserve draft");
+            Check(!s.Find<Button>("Run").IsVisible,"switch invalidates previous plan");
             s.View.Close();app.Shutdown();
         }
     }

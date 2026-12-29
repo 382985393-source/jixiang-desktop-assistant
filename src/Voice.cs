@@ -18,7 +18,7 @@ namespace Jixiang
             Window=window; Original=frame;
             pending=approved.ToList();
             Commands.CheckPlan(pending);
-            if(window.Practice || pending.Any(s=>s.Verb=="write")) throw new Notice("语音授权不支持填写。");
+            if(window.Practice || pending.Any(s=>s.Verb=="write")) throw new Notice(Ui.T("语音授权不支持填写。"));
             foreach(var step in pending) frame.Resolve(step);
             Until=DateTime.UtcNow.AddSeconds(30);
         }
@@ -27,11 +27,11 @@ namespace Jixiang
                 fresh.ById(s.Id).Checked==s.WasChecked);
         }
         public Step Use(Target window,string text,float score) {
-            if(DateTime.UtcNow>=Until || window!=Window) throw new Notice("本次语音授权已结束。");
+            if(DateTime.UtcNow>=Until || window!=Window) throw new Notice(Ui.T("本次语音授权已结束。"));
             var result=Commands.Parse(Original,text);
-            if(result.Count!=1) throw new Notice("每次只说一项操作。");
+            if(result.Count!=1) throw new Notice(Ui.T("每次只说一项操作。"));
             var step=pending.FirstOrDefault(s=>Voice.MatchesPermission(s,result[0],score));
-            if(step==null) throw new Notice("未匹配到剩余授权或置信度不足，未执行。");
+            if(step==null) throw new Notice(Ui.T("未匹配到剩余授权或置信度不足，未执行。"));
             pending.Remove(step);
             return step;
         }
@@ -52,15 +52,24 @@ namespace Jixiang
                     if(name.Length<=24 && name.All(c=>Char.IsLetterOrDigit(c)||c==' '))
                         yield return action+(chinese?"":" ")+name;
                     if (item.Id<=10 && chinese) yield return action+"第"+"一二三四五六七八九十"[item.Id-1]+"个";
-                    if (!chinese) yield return action+" "+item.Id;
+                    if (!chinese) {
+                        yield return action+" "+item.Id;
+                        if(item.Id<=10) {
+                            yield return action+" "+Commands.SpokenNumber(item.Id,false);
+                            int ordinal=op=="click" || item.Kind=="check" ?
+                                frame.Items.Count(i=>i.Id<=item.Id && i.Kind==item.Kind):item.Id;
+                            yield return action+" the "+Commands.SpokenNumber(ordinal,true)+
+                                (op=="click"?" button":item.Kind=="check"?" checkbox":" item");
+                        }
+                    }
                 }
             }
         }
         public static SpeechRecognitionEngine Create(Frame frame,bool dictate) {
             var r=SpeechRecognitionEngine.InstalledRecognizers()
                 .OrderByDescending(p=>p.Culture.Name=="zh-CN")
-                .FirstOrDefault(p=>p.Culture.TwoLetterISOLanguageName=="zh" || p.Culture.TwoLetterISOLanguageName=="en");
-            if (r==null) throw new Notice("请先安装 Windows 中文或英文语音识别包。也可直接打字。");
+                .FirstOrDefault(p=>p.Culture.TwoLetterISOLanguageName==(Ui.English?"en":"zh"));
+            if (r==null) throw new Notice(Ui.T("缺少中文语音识别器。请安装 Windows 中文语音包，或直接打字。"));
             var engine=new SpeechRecognitionEngine(r);
             try {
                 if(dictate) engine.LoadGrammar(new DictationGrammar());

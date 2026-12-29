@@ -125,7 +125,8 @@
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
      <Ellipse Fill="#19A27D" Width="7" Height="7" Margin="0,0,7,0"/>
      <TextBlock x:Name="Mode" Text="本地指令" Style="{StaticResource Sub}"/>
-     <Button x:Name="Settings" Margin="14,0,10,0" Style="{StaticResource Bare}">
+     <Button x:Name="Locale" Style="{StaticResource Bare}" Margin="12,0,0,0" Foreground="#086F63" FontWeight="SemiBold" ToolTip="返回练习窗口并切换语言"/>
+     <Button x:Name="Settings" Margin="3,0,8,0" Style="{StaticResource Bare}">
       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;" Margin="0,1,7,0" VerticalAlignment="Center"/><TextBlock Text="模型设置"/></StackPanel>
      </Button>
      <Border Background="#DFE7E7" Width="1" Height="19" Margin="0,0,7,0"/>
@@ -179,7 +180,7 @@
           </StackPanel>
          </Grid>
         </Border>
-        <ScrollViewer Grid.Row="1" Margin="18,7,12,0" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Tasks"/></ScrollViewer>
+        <ScrollViewer Grid.Row="1" Margin="18,3,12,0" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Tasks"/></ScrollViewer>
         <Grid Grid.Row="2" Margin="16,10,16,16">
          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <Border CornerRadius="8" BorderThickness="1" BorderBrush="#D3E1DE" Background="White" Padding="7,0">
@@ -202,7 +203,7 @@
        <ListBox Grid.Row="1" x:Name="Items" SelectionMode="Extended" HorizontalContentAlignment="Stretch" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="控件列表">
         <ListBox.ItemTemplate><DataTemplate>
          <Grid Margin="5,7">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="37"/><ColumnDefinition/><ColumnDefinition Width="65"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="37"/><ColumnDefinition/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
           <TextBlock Text="{Binding Number}" Foreground="#087463" FontFamily="Consolas" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
           <TextBlock Grid.Column="2" Text="{Binding Type}" Style="{StaticResource Sub}" HorizontalAlignment="Right"/>
@@ -230,7 +231,7 @@
        <TextBlock Style="{StaticResource Cap}" Text="指令"/>
        <CheckBox x:Name="Live" DockPanel.Dock="Right" Content="连说即勾选" FontSize="13" Foreground="#456063" VerticalAlignment="Center" ToolTip="仅在练习清单中，连续识别并执行勾选和取消勾选，最长 30 秒。"/>
       </DockPanel>
-      <Grid Margin="0,12,0,12">
+      <Grid Margin="0,10,0,10">
        <Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
        <Button x:Name="Talk" Height="44" Style="{StaticResource Action}" AutomationProperties.Name="说指令 F8">
         <StackPanel Orientation="Horizontal">
@@ -246,7 +247,7 @@
         <TextBox x:Name="Request" FontSize="15" VerticalContentAlignment="Top" TextWrapping="Wrap" MaxLength="650" AcceptsReturn="False" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="输入指令"/>
        </Grid>
       </Border>
-      <DockPanel Height="38" Margin="0,3,0,9" LastChildFill="False">
+      <DockPanel Height="36" Margin="0,2,0,6" LastChildFill="False">
        <Button x:Name="Sample" Style="{StaticResource Bare}" Foreground="#086F63" Content="试试两步指令"/>
        <Button x:Name="Sample2" Style="{StaticResource Bare}" Content="添加待办"/>
        <Button DockPanel.Dock="Right" Style="{StaticResource Bare}" x:Name="Clear" Content="清除"/>
@@ -265,7 +266,7 @@
        <TextBlock x:Name="PlanTitle" Text="操作预览" Style="{StaticResource Cap}"/>
        <TextBlock x:Name="Progress" Style="{StaticResource Sub}" DockPanel.Dock="Right"/>
       </DockPanel>
-      <Grid Grid.Row="1" Margin="0,7,0,8">
+      <Grid Grid.Row="1" Margin="0,5,0,6">
        <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="PlanScroll">
         <StackPanel x:Name="Steps"/>
        </ScrollViewer>
