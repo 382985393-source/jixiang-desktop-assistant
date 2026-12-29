@@ -24,7 +24,7 @@ namespace Jixiang
         public override string ToString() {return Display;}
     }
 
-    static class Desktop
+    static partial class Desktop
     {
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
         internal static void SetDpi() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
@@ -80,7 +80,7 @@ namespace Jixiang
             object value;
             return e.TryGetCurrentPattern(p,out value);
         }
-        static Item Describe(AutomationElement e,Rect rect) {
+        internal static Item Describe(AutomationElement e,Rect rect) {
             var a=e.Current;
             string kind=null;
             bool? tick=null,selected=null;
@@ -165,7 +165,7 @@ namespace Jixiang
             if(t.Practice || f.Area.IsEmpty || f.Area.Width<=0)return false;
             try { Verify(t);return f.Area==Area(t); } catch(Exception){return false;}
         }
-        public static Frame Read(Target t,bool image,CancellationToken token) {
+        public static Frame Read(Target t,bool image,CancellationToken token,bool strict=false) {
             token.ThrowIfCancellationRequested();
             Verify(t);
             var box=Area(t);
@@ -175,6 +175,7 @@ namespace Jixiang
             scan.Walk(root,0);
             token.ThrowIfCancellationRequested();
             Verify(t);
+            if(strict && (image || scan.Sensitive || scan.Frame.Partial || Area(t)!=box))throw Changed();
             if(image) {
                 if (scan.Sensitive || scan.Frame.Partial)
                     throw new Notice(Ui.T("窗口含受保护内容或读取不全，已阻止截图。可仅使用控件。"));

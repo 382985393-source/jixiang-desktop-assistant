@@ -33,7 +33,7 @@ namespace Jixiang
             Btn("History").Click+=(s,e)=>Studio(2);
             Btn("Guide").Click+=(s,e)=>{
                 if(busy || speech!=null || preparing)return;
-                guiding=!guiding;ResetPlan();marked.Clear();
+                choices=null;guiding=!guiding;ResetPlan();marked.Clear();
                 if(current.Picture!=null){if(guiding)Paint();else Discard();}
                 Status(guiding?Ui.Pick("只读指引 · 输入动作或选择控件，再查看指引。","Guide only · Enter a command or select a control, then preview."):
                     Ui.Pick("已退出指引，请重新预览并确认。","Guide closed. Preview and confirm again."));
@@ -95,8 +95,9 @@ namespace Jixiang
             if(current.Picture!=null){Photo(true);Paint();}
             else if(!target.Practice && marked.Count!=0)List.ScrollIntoView(current.ById(marked.First()));
         }
-        void ShowChoices(Ambiguous ex) {
+        internal void ShowChoices(Ambiguous ex) {
             ResetPlan();
+            choices=new Candidates(target,ex);
             Mark(ex.Choices);
             Text("PlanTitle").Text=Ui.Pick("请选择编号","Choose a number");
             Visible(Find<StackPanel>("Empty"),false);
@@ -140,6 +141,7 @@ namespace Jixiang
             Status(Ui.Pick("已标记控件。请自行操作。","Control marked. Use it manually."));
         }
         bool TrySpecial(string phrase) {
+            if(CorrectChoice(phrase))return true;
             string command=phrase.Trim().TrimEnd('.','。').ToLowerInvariant();
             if(command=="显示编号" || command=="show numbers") {
                 if(current.Picture!=null)Paint();else Photo(false);

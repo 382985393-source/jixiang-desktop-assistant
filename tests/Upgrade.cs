@@ -102,14 +102,14 @@ namespace Jixiang
             var set=vault.Load();
             set.Options.Routines.Add(routine);
             set.Options.Language=Ui.English?"zh":"en";
-            set.Options.Words="吉象=即象\nsample=Jixiang";
+            set.Options.Words="云衫=云杉\nsample=Maple";
             set.Options.Exclusions="example.exe,writer";
             set.Options.Engine=2;set.Options.Hold=true;set.Remember=true;vault.Apply(set);
             var restored=vault.Load().Options;
             Check(restored.Excludes("EXAMPLE") && restored.Excludes("writer") && !restored.Excludes("writer2") &&
                 restored.Hold && restored.Engine==2 && restored.Recognition==(Ui.English?"zh":"en") && restored.Routines.Single().Bind(target,next).Count==2,
                 "preferences plus routines in encrypted storage");
-            Check(restored.Correct("吉象 sample example")=="即象 Jixiang example","dictation only glossary");
+            Check(restored.Correct("云衫 sample example")=="云杉 Maple example","dictation only glossary");
             restored.Engine=3;Reject(restored.Validate,"invalid pack rejected");restored.Engine=0;
             restored.Words="不要=请";Reject(restored.Validate,"cannot replace negation");
             Check(SpeechCorrection.IsUncertain("不是这个，改成第二个")&&SpeechCorrection.IsUncertain("no, wait")&&
@@ -158,6 +158,10 @@ namespace Jixiang
             var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));
             using(var output=File.Create(Path.Combine(Folder,name+".png")))encoder.Save(output);
         }
+        static bool HasVoice(string lang) {
+            using(var synth=new System.Speech.Synthesis.SpeechSynthesizer())
+                return synth.GetInstalledVoices().Any(v=>v.Enabled && v.VoiceInfo.Culture.TwoLetterISOLanguageName==lang);
+        }
         static void ToolsUi(Shell s,Action<string> press) {
             var suffix=Ui.English?"-en":"-zh";
             var draft=s.Find<TextBox>("Request");
@@ -183,28 +187,39 @@ namespace Jixiang
             var window=new Workshop(s.View,prefs,store,target,f,list,new string[0],0);
             var w=window.View;w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=-30000;w.Top=-30000;w.ShowActivated=false;
             w.Show();Pump(75);
-            window.Words.Text="吉象=即象";
+            window.Words.Text="云衫=云杉";
             RenderTool(w,"speech"+suffix);
+            if(LocalSpeech.Present(1) && HasVoice(Ui.English?"en":"zh")) {
+                window.Engine.SelectedIndex=1;window.Trial(false);
+                for(int turn=0;turn<240 && !window.TrialComplete;turn++)Pump(50);
+                Check(window.TrialComplete,"synthetic trial shows a timed local preview "+suffix);
+                RenderTool(w,"sample"+suffix);
+                window.CancelTrial();Check(!window.TrialComplete,"trial cleared "+suffix);
+            }
+            window.Tabs.SelectedIndex=4;Pump(55);RenderTool(w,"shortcut"+suffix);
+            ReleaseWindows(s,suffix);
             window.Tabs.SelectedIndex=1;window.Name.Text="Morning";window.Add();Pump(75);
             Check(window.Updated.Options.Routines.Count==1 && prefs.Options.Routines.Count==0,"edit a routine without modifying active settings");
+            window.DryRun();Pump(60);
+            Check(window.MatchResult.Text.Split('\n').Length==2 && window.Updated.Options.Routines.Count==1 && !run.IsVisible,"dry run preserves pending routine and cannot dispatch");
             RenderTool(w,"routines"+suffix);
             window.Remove();Check(window.Updated.Options.Routines.Count==0,"remove staged routine");w.Close();
             var apply=new Workshop(s.View,prefs,store,target,f,list,new string[0],0);
             w=apply.View;w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=-30000;w.Top=-30000;w.ShowActivated=false;
             w.ContentRendered+=(sender,args)=>{
                 if(LocalSpeech.Present(1))apply.Engine.SelectedIndex=1;
-                apply.Words.Text="吉象=即象";apply.Hold.IsChecked=true;apply.Language.SelectedIndex=1;apply.Apply();
+                apply.Words.Text="云衫=云杉";apply.Hold.IsChecked=true;apply.Language.SelectedIndex=1;apply.Apply();
             };
             Check(w.ShowDialog()==true && apply.Updated.Options.Language=="zh" && apply.Updated.Options.Hold,"apply independent speech language");
             Check(apply.Updated.Options.Engine==(LocalSpeech.Present(1)?1:0),"save selected local engine");
             var privateBook=(Profiles)typeof(Shell).GetField("profiles",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(s);
-            privateBook.Options.Words="吉象=即象";
+            privateBook.Options.Words="云衫=云杉";
             s.PreviewTranscript(Ui.Pick("勾选 #1。","Check #1."),false);
             Check(run.IsVisible && s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"offline command previews only");
             s.PreviewTranscript(Ui.Pick("不要勾选 #1","do not check #1"),false);
             Check(!run.IsVisible && s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"offline negation drops preview");
-            s.PreviewTranscript("吉象",true);Check(draft.Text=="即象" && !run.IsVisible,"corrected dictation never executes");
-            press("Original");Check(draft.Text=="吉象","restore raw transcript");
+            s.PreviewTranscript("云衫",true);Check(s.draftText.Text=="云杉" && draft.Text!="云杉" && !run.IsVisible,"corrected dictation never executes");
+            s.draftText.Restore();Check(s.draftText.Text=="云衫","restore raw transcript");
             press("Reset");
             var demo=new Frame();
             demo.Add(new Item{Label=Ui.T("整理照片"),Key="a",Kind="check",Checked=false});

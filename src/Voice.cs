@@ -22,6 +22,7 @@ namespace Jixiang
             foreach(var step in pending) frame.Resolve(step);
             Until=DateTime.UtcNow.AddSeconds(30);
         }
+        public void Revoke(){pending.Clear();}
         public bool StillMatches(Frame fresh) {
             return pending.All(s=>fresh.Items.Count>=s.Id && fresh.ById(s.Id).Identity==s.Identity &&
                 fresh.ById(s.Id).Checked==s.WasChecked && fresh.ById(s.Id).Selected==s.WasSelected &&
@@ -46,6 +47,10 @@ namespace Jixiang
             yield return chinese?"取消":"cancel";
             yield return chinese?"显示编号":"show numbers";
             yield return chinese?"等一下":"wait";
+            for(int n=1;n<=4;n++) {
+                yield return chinese?"等一下第"+"一二三四"[n-1]+"个":"wait the "+Commands.SpokenNumber(n,true)+" one";
+                yield return chinese?"换第"+"一二三四"[n-1]+"个":"use the "+Commands.SpokenNumber(n,true)+" one";
+            }
             foreach (var item in frame.Items.Take(50)) {
                 foreach (var op in item.Actions.Split('|')) {
                     if (op=="write") continue;
@@ -82,7 +87,7 @@ namespace Jixiang
                     var names=prefs==null?Enumerable.Empty<string>():prefs.Routines
                         .Where(recipe=>recipe.Name.All(c=>Char.IsLetterOrDigit(c)||c==' '))
                         .Select(recipe=>(lang=="zh"?"流程":"routine ")+recipe.Name);
-                    var phrases=Phrases(frame,lang=="zh").Concat(names).Distinct().ToArray();
+                    var phrases=Phrases(frame,lang=="zh").Concat(Hints.FindPhrases(frame,lang=="zh")).Concat(names).Distinct().ToArray();
                     var grammar=new GrammarBuilder{Culture=r.Culture};
                     grammar.Append(new Choices(phrases));
                     engine.LoadGrammar(new Grammar(grammar));

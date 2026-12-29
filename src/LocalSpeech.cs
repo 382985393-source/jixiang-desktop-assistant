@@ -107,7 +107,9 @@ namespace Jixiang
                 Ui.Pick("未识别到有效语音，请重试。","No usable speech. Please try again."));
             return value;
         }
-        public static string Recognize(int kind,string language,byte[] wav,CancellationToken token) {
+        public static string Recognize(int kind,string language,byte[] wav,CancellationToken token,SpeechTime stats=null,int rounds=1) {
+            if(rounds<1||rounds>6)throw new ArgumentOutOfRangeException();
+            var clock=System.Diagnostics.Stopwatch.StartNew();
             if((language!="zh" && language!="en")||wav==null||wav.Length<6444||wav.Length>480044||(wav.Length&1)!=0||
                 Encoding.ASCII.GetString(wav,0,4)!="RIFF"||Encoding.ASCII.GetString(wav,8,8)!="WAVEfmt "||
                 BitConverter.ToInt32(wav,4)!=wav.Length-8||BitConverter.ToInt32(wav,16)!=16||BitConverter.ToInt16(wav,20)!=1||
@@ -122,6 +124,8 @@ namespace Jixiang
             float[] samples=new float[(wav.Length-44)/2];
             lock(gate)try {
                 foreach(int i in Required(kind)){token.ThrowIfCancellationRequested();locks.Add(CheckFile(i));}
+                if(stats!=null)stats.Verify=clock.ElapsedMilliseconds;
+                token.ThrowIfCancellationRequested();clock.Restart();
                 Load();
                 var conf=new Config{Rate=16000,Features=80,Threads=2,Provider=utf8("cpu"),Search=utf8("greedy_search")};
                 if(kind==1) {
@@ -138,6 +142,10 @@ namespace Jixiang
                 var recognizer=Function<Create>("CreateOfflineRecognizer")(ptr);
                 if(recognizer==IntPtr.Zero)throw Missing();
                 try {
+                    if(stats!=null)stats.Load=clock.ElapsedMilliseconds;
+                    string result=null;
+                    for(int round=0;round<rounds;round++) {
+                    token.ThrowIfCancellationRequested();clock.Restart();
                     var stream=Function<Create>("CreateOfflineStream")(recognizer);
                     if(stream==IntPtr.Zero)throw Missing();
                     try {
@@ -147,9 +155,12 @@ namespace Jixiang
                         token.ThrowIfCancellationRequested();
                         var json=Function<Create>("GetOfflineStreamResultAsJson")(stream);
                         if(json==IntPtr.Zero)throw Missing();
-                        try{return ReadResult(json);}
+                        try{result=ReadResult(json);}
                         finally{Function<Free>("DestroyOfflineStreamResultJson")(json);}
                     }finally{Function<Free>("DestroyOfflineStream")(stream);}
+                        if(stats!=null)stats.Sample(clock.ElapsedMilliseconds);
+                    }
+                    return result;
                 }finally{Function<Free>("DestroyOfflineRecognizer")(recognizer);}
             } catch(Notice){throw;}catch(OperationCanceledException){throw;}catch(Exception){throw Missing();}
             finally {

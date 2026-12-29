@@ -82,7 +82,9 @@ namespace Jixiang
         }
         readonly DispatcherTimer timer=new DispatcherTimer();
         int session;
+        VoicePass activePass;
         void EndSpeech() {
+            if(activePass!=null){activePass.Revoke();activePass=null;}
             ++session;holding=false;heldFinal=null;preparing=false;timer.Stop();timer.Tick-=TimedOut;
             var old=speech;speech=null;
             if(old!=null) {
@@ -136,9 +138,10 @@ namespace Jixiang
             if(busy || !View.IsActive) return;
             ResetPlan();
             if(target.Practice) current=PracticeFrame();
+            if(dictate || permit!=null)choices=null;
             if(!dictate && current.Items.Count==0) {Status(Ui.T("没有可用控件，可改用自由听写。"));return;}
             if(permit==null && profiles.Options.Engine>0){StartNative(dictate,hold);return;}
-            holding=hold;heldFinal=null;
+            activePass=permit;holding=hold;heldFinal=null;
             bool live=!hold && !guiding && (permit!=null || (!profiles.Options.Hold && target.Practice && !dictate && Live.IsChecked==true));
             int id=++session;
             var frame=current;
@@ -211,6 +214,14 @@ namespace Jixiang
             } finally {Finish();}
         }
         internal void Accepted(string phrase,float confidence,bool dictate,bool live,VoicePass permit=null) {
+            if(!dictate && Candidates.Number(phrase)>0) {
+                if(permit!=null)permit.Revoke();
+                if(confidence>=0.62f)CorrectChoice(phrase);
+                else Cancel(Ui.Pick("改口不清，请重新选择。","Unclear correction. Select again."));
+                return;
+            }
+            choices=null;
+            if(!dictate && (Voice.StopWord(phrase)||SpeechCorrection.IsUncertain(phrase)) && permit!=null)permit.Revoke();
             if(!dictate && Voice.StopWord(phrase)) {Cancel(Ui.T("已停止收音。"));return;}
             if(!dictate && SpeechCorrection.IsUncertain(phrase)) {
                 Cancel(Ui.Pick("检测到否定或改口，请重新说完整口令。","Correction or negation detected. Repeat the complete command."));

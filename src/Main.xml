@@ -122,7 +122,8 @@
       <Path Fill="#89E6C3" Data="M 99,130 L 120,32 171,130 Z M 4,146 L 174,146 138,173 30,173 Z"/>
      </Canvas></Viewbox>
     </Border>
-    <TextBlock Text="即象桌面助手" Margin="11,0,0,0" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <TextBlock Text="即象桌面助手" x:Name="Brand" Margin="11,0,0,0" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <TextBlock Text="1.0.0-rc.1" FontSize="12" Foreground="#547476" VerticalAlignment="Center" Margin="10,3,0,0"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
      <Ellipse Fill="#19A27D" Width="7" Height="7" Margin="0,0,7,0"/>
      <TextBlock x:Name="Mode" Text="本地指令" Style="{StaticResource Sub}"/>
@@ -142,6 +143,7 @@
    <Button x:Name="Routines" Style="{StaticResource Bare}" Margin="6,0,0,0"/>
    <Button x:Name="Speaking" Style="{StaticResource Bare}"/>
    <Button x:Name="History" Style="{StaticResource Bare}"/>
+   <Button x:Name="Drafts" Style="{StaticResource Bare}"/>
    <Button x:Name="Revert" Style="{StaticResource Bare}"/>
    <Button x:Name="Mini" DockPanel.Dock="Right" Padding="12,4" Foreground="#075F56"/>
    <TextBlock x:Name="Route" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" Margin="8,0,12,0"/>
@@ -258,7 +260,6 @@
        </Grid>
       </Border>
       <DockPanel Height="36" Margin="0,2,0,6" LastChildFill="False">
-       <Button x:Name="Original" Style="{StaticResource Bare}" Foreground="#086F63" Visibility="Collapsed"/>
        <Button x:Name="Sample" Style="{StaticResource Bare}" Foreground="#086F63" Content="试试两步指令"/>
        <Button x:Name="Sample2" Style="{StaticResource Bare}" Content="添加待办"/>
        <Button DockPanel.Dock="Right" Style="{StaticResource Bare}" x:Name="Clear" Content="清除"/>

@@ -6,10 +6,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Jixiang
 {
-    sealed class Workshop
+    sealed partial class Workshop
     {
         internal readonly Window View;
         readonly Profiles book;
@@ -17,7 +18,6 @@ namespace Jixiang
         readonly Vault vault;
         readonly Target target;
         readonly Frame frame;
-        readonly List<Step> draft;
         readonly TextBlock status=Label("",13);
         readonly CheckBox remember=new CheckBox();
         internal readonly ComboBox Engine=new ComboBox{Height=36,VerticalContentAlignment=VerticalAlignment.Center};
@@ -27,6 +27,11 @@ namespace Jixiang
         internal readonly ListBox Saved=new ListBox{Height=116,Padding=new Thickness(6),BorderBrush=Paint("#C9DAD6")};
         internal readonly TabControl Tabs=new TabControl();
         internal Recipe Chosen;
+        internal Func<CancellationTokenSource,Task<Frame>> ReadFresh;
+        internal readonly TextBlock MatchResult=Label("",13);
+        CancellationTokenSource matching;
+        internal readonly ComboBox From=new ComboBox{Height=36,VerticalContentAlignment=VerticalAlignment.Center};
+        readonly List<List<Step>> ranges=new List<List<Step>>();
         internal Profiles Updated {get{return book;}}
         static Brush Paint(string s) {return (Brush)new BrushConverter().ConvertFromString(s);}
         static string T(string zh,string en) {return Ui.Pick(zh,en);}
@@ -40,7 +45,7 @@ namespace Jixiang
         }
         StackPanel Page(string title) {
             var page=new StackPanel{Margin=new Thickness(21,11,21,17)};
-            Tabs.Items.Add(new TabItem{Header=title,Padding=new Thickness(15,8,15,8),
+            Tabs.Items.Add(new TabItem{Header=title,Padding=new Thickness(9,8,9,8),
                 Content=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}});
             return page;
         }
@@ -52,8 +57,8 @@ namespace Jixiang
             return b;
         }
         readonly int OriginalEngine;
-        public Workshop(Window owner,Profiles original,Vault storage,Target window,Frame snapshot,List<Step> plan,string[] history,int page) {
-            book=original.Copy();options=book.Options;OriginalEngine=options.Engine;vault=storage;target=window;frame=snapshot;draft=plan;
+        public Workshop(Window owner,Profiles original,Vault storage,Target window,Frame snapshot,List<Step> plan,string[] history,int page,Recent recent=null) {
+            book=original.Copy();options=book.Options;OriginalEngine=options.Engine;vault=storage;target=window;frame=snapshot;var draft=plan;
             View=new Window{Owner=owner,Title=T("助手工具","Assistant tools"),Background=Paint("#F4F7F7"),
                 FontFamily=owner.FontFamily,FontSize=14,Foreground=Paint("#17383D"),Width=Math.Min(700,SystemParameters.WorkArea.Width-16),
                 Height=Math.Min(702,SystemParameters.WorkArea.Height-16),MinWidth=495,MinHeight=395,ShowInTaskbar=false,
@@ -87,33 +92,47 @@ namespace Jixiang
                 "Offline packs only preview. Live permission uses Windows. AI dictation uses its assigned service."),13));
             Hold.Content=T("按住 F8 说指令，松开后预览","Hold F8 to speak, release to preview");
             Hold.IsChecked=options.Hold;Hold.Margin=new Thickness(0,13,0,5);speech.Children.Add(Hold);
-            speech.Children.Add(Label(T("听写词表","Dictation glossary"),16));
-            speech.Children.Add(Label(T("每行一组，例如「吉象=即象」。不修改动作口令。","One pair per line, such as JayShang=Jixiang. Commands are unchanged."),13));
-            Words.Text=options.Words;speech.Children.Add(Words);
-            speech.Children.Add(Label(T("排除应用（进程名，以逗号分隔）","Exclude apps by process name, separated by commas"),14));
-            Exclusions.Text=options.Exclusions;speech.Children.Add(Exclusions);
+            AddTrials(speech);
+            var terms=Page(T("词表与排除","Glossary"));
+            terms.Children.Add(Label(T("听写词表","Dictation glossary"),16));
+            terms.Children.Add(Label(T("每行一组，例如「云衫=云杉」。不修改动作口令。","One pair per line, such as Mayple=Maple. Commands are unchanged."),13));
+            Words.Text=options.Words;terms.Children.Add(Words);
+            terms.Children.Add(Label(T("排除应用（进程名，以逗号分隔）","Exclude apps by process name, separated by commas"),14));
+            Exclusions.Text=options.Exclusions;terms.Children.Add(Exclusions);
             var check=Button(T("检查语音与模型配置","Check speech and models"),Health);
             check.HorizontalAlignment=HorizontalAlignment.Left;check.Margin=new Thickness(0,12,0,0);
-            speech.Children.Add(check);speech.Children.Add(health);
+            terms.Children.Add(check);terms.Children.Add(health);
             var routines=Page(T("常用流程","Routines"));
-            routines.Children.Add(Label(T("从当前预览保存","Save the current preview"),16));
-            routines.Children.Add(Label(draft==null?T("先预览 2 至 4 个勾选、选择或展开收起动作。","First preview 2–4 toggles, selections or expansions."):
-                String.Join("  →  ",draft.Select(s=>s.Title)),13));
+            routines.Children.Add(Label(T("选择步骤","Choose steps"),16));
+            ranges.Add(draft);
+            if(recent!=null)ranges.AddRange(recent.Ranges(target));
+            From.Items.Add(draft==null?T("暂无预览 · 可选下拉中的已验证步骤","No preview · Choose verified steps below"):
+                T("预览 · ","Preview · ")+String.Join(" → ",draft.Select(x=>x.Title)));
+            foreach(var run in ranges.Skip(1))From.Items.Add(T("已验证 · ","Verified · ")+String.Join(" → ",run.Select(x=>x.Title)));
+            From.SelectedIndex=draft==null && From.Items.Count>1?1:0;
+            routines.Children.Add(From);
+            routines.Children.Add(Label(T("仅连续 2 至 4 个勾选、选择或展开收起动作。","Use 2–4 consecutive toggles, selections or expansions."),13));
             routines.Children.Add(Label(T("流程名","Routine name")));
             var addrow=new DockPanel();var add=Button(T("添加","Add"),Add);
-            add.IsEnabled=draft!=null;add.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(add,Dock.Right);
+            From.SelectionChanged+=(s,e)=>add.IsEnabled=From.SelectedIndex>=0 && ranges[From.SelectedIndex]!=null;
+            add.IsEnabled=ranges[From.SelectedIndex]!=null;add.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(add,Dock.Right);
             addrow.Children.Add(add);addrow.Children.Add(Name);routines.Children.Add(addrow);
             routines.Children.Add(Label(T("已添加的流程","Your routines"),16));
             routines.Children.Add(Saved);Reload(0);
             var actions=new WrapPanel{Margin=new Thickness(0,9,0,0)};
+            actions.Children.Add(Button(T("试匹配","Dry run"),DryRun));
             actions.Children.Add(Button(T("应用并预览","Apply and preview"),Preview,true));
-            actions.Children.Add(Button(T("移除","Remove"),Remove));routines.Children.Add(actions);
+            actions.Children.Add(Button(T("移除","Remove"),Remove));routines.Children.Add(actions);routines.Children.Add(MatchResult);
+            Saved.SelectionChanged+=(s,e)=>{if(matching!=null)matching.Cancel();MatchResult.Text="";};
+            View.Closing+=(s,e)=>{if(matching!=null)matching.Cancel();};
             routines.Children.Add(Label(T("也可以输入「流程 名称」。每次重新匹配当前窗口，不保存输入内容或授权。","You can type “routine name”. Rechecks the current window. No typed values or permissions are saved."),13));
             var activity=Page(T("执行记录","History"));
             activity.Children.Add(Label(T("当前窗口 · 最近 24 步","This window · Last 24 actions"),16));
             activity.Children.Add(Label(T("仅本次会话。待核对的操作可能已经生效，请先查看目标窗口。","Session only. If a result needs review, check the target before acting again.")));
             if(history.Length==0)activity.Children.Add(Label(T("暂无记录","No actions yet")));
             foreach(var row in history.Reverse())activity.Children.Add(Label(row));
+            var termTab=Tabs.Items[1];Tabs.Items.RemoveAt(1);Tabs.Items.Add(termTab);
+            Shortcuts(Page(T("快捷键","Shortcut")));
             Tabs.SelectedIndex=page;
         }
         readonly TextBlock health=Label("",13);
@@ -133,7 +152,7 @@ namespace Jixiang
             Saved.SelectedIndex=Math.Min(i,options.Routines.Count-1);
         }
         internal void Add() {
-            var entry=Recipe.Create(Name.Text,target,frame,draft);
+            var entry=Recipe.Create(Name.Text,target,frame,ranges[From.SelectedIndex],From.SelectedIndex!=0);
             options.Routines.Add(entry);
             try {options.Validate();}catch{options.Routines.Remove(entry);throw;}
             Name.Clear();Reload(options.Routines.Count-1);
@@ -144,6 +163,25 @@ namespace Jixiang
             if(r==null)return;
             options.Routines.Remove(r);Reload(0);
             status.Text=T("应用后移除。","Apply to remove.");
+        }
+        internal async void DryRun() {
+            var entry=Saved.SelectedItem as Recipe;
+            if(entry==null){status.Text=T("请选择一个流程。","Select a routine.");return;}
+            if(matching!=null)return;
+            var source=new CancellationTokenSource();matching=source;var ct=source.Token;
+            try {
+                if(!target.Practice && (ReadFresh==null || new Preferences{Exclusions=Exclusions.Text}.Excludes(target.App)))throw Desktop.Changed();
+                MatchResult.Text=T("正在读取…","Reading…");
+                var fresh=ReadFresh==null?frame:await ReadFresh(source);
+                ct.ThrowIfCancellationRequested();
+                var lines=new List<string>();var steps=entry.Inspect(target,fresh,lines);
+                MatchResult.Text=String.Join("\n",lines);
+                status.Text=steps==null?T("匹配被阻止，未执行。","Blocked. No actions sent."):
+                    T("试匹配完成，未执行。","Dry run complete. No actions sent.");
+                MatchResult.BringIntoView();
+            }catch(OperationCanceledException){}catch(Exception ex){
+                MatchResult.Text="";status.Text=ex is Notice?ex.Message:Desktop.Changed().Message;
+            }finally{source.Dispose();matching=null;}
         }
         void Preview() {
             var r=Saved.SelectedItem as Recipe;
@@ -156,6 +194,7 @@ namespace Jixiang
             if(options.Engine>0 && !LocalSpeech.Present(options.Engine) && options.Engine!=OriginalEngine)
                 throw new Notice(T("未找到离线包，请安装或选择 Windows。","Install the offline pack or select Windows."));
             options.Language=new[]{"auto","zh","en"}[Language.SelectedIndex];
+            options.Shortcut=keys.SelectedIndex;options.QuickMode=mode.SelectedIndex;
             options.Hold=Hold.IsChecked==true;options.Words=Words.Text.Trim();options.Exclusions=Exclusions.Text.Trim();
             book.Remember=remember.IsChecked==true;
             vault.Apply(book); View.DialogResult=true;
@@ -166,15 +205,17 @@ namespace Jixiang
     {
         void Studio(int page) {
             if(busy||speech!=null||preparing)return;
-            var ui=new Workshop(View,profiles,vault,target,current,index==0 && !needsReview?plan:null,receipts.ToArray(),page);
+            var ui=new Workshop(View,profiles,vault,target,current,index==0 && !needsReview?plan:null,receipts.ToArray(),page,recent);
+            var selected=target;
+            ui.ReadFresh=c=>selected.Practice?Task.FromResult(PracticeFrame()):Limited(()=>Desktop.Read(selected,false,c.Token),c);
             if(ui.View.ShowDialog()!=true)return;
-            profiles=ui.Updated;
+            profiles=ui.Updated;choices=null;bool active=ApplyKeys();
             ResetPlan();
             if(!target.Practice && profiles.Options.Excludes(target.App)) {
                 Picker.SelectedItem=local;RefreshWindows();return;
             }
             if(ui.Chosen!=null)OpenRecipe(ui.Chosen);
-            else Status(profiles.Remember?Ui.Pick("设置已加密保存。","Saved with Windows encryption."):Ui.Pick("已应用到本次会话。","Applied for this session."));
+            else if(active)Status(profiles.Remember?Ui.Pick("设置已加密保存。","Saved with Windows encryption."):Ui.Pick("已应用到本次会话。","Applied for this session."));
         }
         bool TryRoutine(string phrase) {
             var text=phrase.Trim();
@@ -191,7 +232,15 @@ namespace Jixiang
                 var fresh=target.Practice?PracticeFrame():await Limited(()=>Desktop.Read(target,false,token),running);
                 token.ThrowIfCancellationRequested();
                 if(target.Practice)current=fresh;else SetFrame(fresh);
-                var steps=entry.Bind(target,fresh);
+                var detail=new List<string>();
+                var steps=entry.Inspect(target,fresh,detail);
+                if(steps==null) {
+                    Text("PlanTitle").Text=Ui.Pick("流程试匹配","Routine dry run");
+                    Visible(Find<StackPanel>("Empty"),false);
+                    foreach(string row in detail)Steps.Children.Add(Note(row,"#265451"));
+                    Status(Ui.Pick("匹配被阻止，未执行。","Blocked. No action sent."),true);
+                    return;
+                }
                 Input.Text=Ui.Pick("流程 ","routine ")+entry.Name;
                 if(steps.Count==0){Status(Ui.Pick("目标状态已满足，未执行。","Already satisfied. No action sent."));return;}
                 Present(steps);

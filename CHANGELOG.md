@@ -1,3 +1,25 @@
+# 1.0.0-rc.1 · Jixiang Desktop Assistant · 2026-12-29
+
+Windows x64 **source candidate**. Extract the source ZIP and run `build.cmd` with .NET Framework 4.8. Open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The existing v0.3.0 portable download remains separate. No speech models are bundled.
+
+- Check the selected speech engine with synthetic audio or start a five-second local microphone trial. Both routes stop at a preview.
+- Opt into a registered shortcut for in-place numbers or spoken guidance. Switch windows to cancel. F8 remains available in the assistant.
+- Review dictation in a separate draft. Copy explicitly or confirm one guarded write to a labelled, empty, standard single-line field. An uncertain result needs manual review.
+- Correct a current choice with “wait, the second one” and preview again. Review glossary changes and restore the original. Compare six offline passes with `Checks.exe --bench`.
+- Choose two to four consecutive verified actions to create a routine. Dry runs show missing, ambiguous, reordered and satisfied steps before any action.
+- See the bilingual compatibility table in `docs/Checks.md`. One display, synthetic voices and loopback model tests were used. Physical multi-display behavior, live microphones, paid services and first-time user outcomes remain unverified.
+
+## 即象桌面助手 1.0.0-rc.1
+
+本次发布为 Windows x64 **候选版源码**。解压源码 ZIP，在具备 .NET Framework 4.8 的电脑运行 `build.cmd`，启动中文版 `out\Jixiang.exe` 或英文版 `out\Jixiang.en.exe`。原免安装附件仍为 v0.3.0。语音模型需另行选装。
+
+- 语音引擎可做无麦演练，也可主动试说 5 秒。两种方式都只显示预览。
+- 可选全局快捷键，原位显示编号或语音指路。切换窗口取消，助手内 F8 保留。
+- 听写先进入独立草稿。可主动复制，或单独确认写入有标签的标准单行空框。结果不确定时保留草稿，不重试。
+- 同一轮可以说“等一下，第二个”，重新预览后再确认。词表改写可还原。用 `Checks.exe --bench` 比较离线识别六轮耗时。
+- 最近连续验证成功的 2 至 4 步可存为流程。试匹配逐步提示缺失、歧义、顺序变化或已满足。
+- 双语兼容表见 `docs/Checks.md`。本轮使用单屏、合成语音和本机模拟服务。实体双屏、真人麦克风、真实付费服务和新手体验仍待验证。
+
 # 0.7.0 · Guided desktop actions · 2026-12-29
 
 Windows x64 source preview. Extract the source and run `build.cmd` with .NET Framework 4.8. Open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The earlier portable ZIP remains on v0.3.0. Optional local engines require separate files.

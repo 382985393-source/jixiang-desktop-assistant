@@ -12,7 +12,8 @@ namespace Jixiang
 
     sealed class Ambiguous : Notice {
         public readonly Item[] Choices;
-        public Ambiguous(Item[] choices):base(Ui.T("有多个匹配项，请指定编号。")) {Choices=choices;}
+        public readonly string Verb;
+        public Ambiguous(Item[] choices,string verb=null):base(Ui.T("有多个匹配项，请指定编号。")) {Choices=choices;Verb=verb;}
     }
 
     sealed class Item
@@ -168,7 +169,7 @@ namespace Jixiang
                 }
             }
             var opts=f.Items.Where(i=>i.Actions.Split('|').Contains(op) && (key=="" || Norm(i.Label)==key)).ToArray();
-            if (opts.Length>1) throw new Ambiguous(opts);
+            if (opts.Length>1) throw new Ambiguous(opts,op);
             if (opts.Length!=1) throw new Notice(Ui.T("没有匹配控件，请核对名称、编号和动作。"));
             return opts[0];
         }

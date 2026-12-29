@@ -17,7 +17,8 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Jixiang Desktop Assistant")]
 [assembly: AssemblyProduct("Jixiang Desktop Assistant")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0-rc.1")]
 
 namespace Jixiang
 {
@@ -36,7 +37,7 @@ namespace Jixiang
                 };
                 return app.Run(shell.View);
             } catch(Exception) {
-                MessageBox.Show(Ui.T("启动失败，请检查 Windows 桌面组件和 .NET Framework 4.8。"),Ui.T("即象"));
+                MessageBox.Show(Ui.T("启动失败，请检查 Windows 桌面组件和 .NET Framework 4.8。"),Ui.T("即象桌面助手"));
                 return 1;
             }
         }
@@ -100,7 +101,7 @@ namespace Jixiang
                 if(View.WindowState==WindowState.Minimized) Cancel(Ui.T("已暂停，恢复后请重新预览。"));
             };
             View.Deactivated+=(s,e)=>{if(speech!=null || preparing || recording!=null) Cancel(Ui.T("窗口失去焦点，已关闭麦克风。"));};
-            View.Closing+=(s,e)=>{closed=true; Cancel(Ui.T("已停止"));profiles=new Profiles();};
+            View.Closing+=(s,e)=>{closed=true; ReleaseKeys();draftText.Clear(); Cancel(Ui.T("已停止"));profiles=new Profiles();};
             View.PreviewKeyDown+=(s,e)=>{
                 if(e.Key==Key.Escape) {e.Handled=true;Cancel(Ui.T("已停止。已发出的操作无法撤回。"));}
                 if(e.Key==Key.F8) {
@@ -109,10 +110,9 @@ namespace Jixiang
                 }
             };
             View.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.F8 && holding) {e.Handled=true;ReleaseF8();}};
-            Btn("Original").Content=Ui.Pick("恢复听写原文","Restore transcript");
-            Btn("Original").Click+=(s,e)=>{if(originalSpeech!=null)Input.Text=originalSpeech;};
+            DraftStatus();Btn("Drafts").Click+=(s,e)=>DraftWindow().ShowDialog();
             Input.TextChanged+=(s,e)=>{
-                originalSpeech=null;Visible(Btn("Original"),false);Visible(Btn("Sample"),true);Visible(Btn("Sample2"),target.Practice);
+                Visible(Btn("Sample"),true);Visible(Btn("Sample2"),target.Practice);
                 Visible(Text("Hint"),Input.Text.Length==0);
                 if(marked.Count>0 && !busy){marked.Clear();if(current.Picture!=null)Paint();}
                 if(!busy && !preparing && speech==null && (plan!=null || Steps.Children.Count!=0)) ResetPlan();
@@ -135,7 +135,7 @@ namespace Jixiang
                 }
                 State();
             };
-            ConnectTools();
+            ConnectTools();InitKeys();
             Btn("Arm").Click+=(s,e)=>Arm();
             Btn("Locale").Content=Ui.English?"中文":"English";
             Btn("Locale").Click+=(s,e)=>SwitchLanguage();
@@ -189,8 +189,8 @@ namespace Jixiang
             Btn("Arm").IsEnabled=idle && !guiding && current.Picture==null && List.SelectedItems.Count>0 &&
                 List.SelectedItems.Count<=6 && List.SelectedItems.Cast<Item>().All(i=>i.Kind!="write");
             Btn("Sample").Content=target.Practice?Ui.T("试试两步指令"):Ui.T("选取首个控件");
-            Visible(Btn("Sample2"),target.Practice && originalSpeech==null);
-            Btn("Original").IsEnabled=idle;
+            Visible(Btn("Sample2"),target.Practice);
+            Btn("Drafts").IsEnabled=idle;
             Visible(Btn("Reset"),target.Practice);
             Visible(Find<Border>("Practice"),target.Practice);
             Visible(Find<Grid>("External"),!target.Practice);
@@ -198,6 +198,8 @@ namespace Jixiang
             ToolbarState(idle);
         }
         void Cancel(string message) {
+            if(quick!=null){EndQuick(message);return;}
+            recent.Clear();choices=null;
             if(running!=null) running.Cancel();
             CancelRecording();
             EndSpeech();
@@ -271,6 +273,7 @@ namespace Jixiang
             Status(i.Caption+" · "+i.Label);
         }
         void ResetTasks() {
+            recent.Clear();choices=null;
             checklist.Clear();Find<StackPanel>("Tasks").Children.Clear();
             AddTask(Ui.T("整理照片"));AddTask(Ui.T("校对字幕"));AddTask(Ui.T("准备周报"));
             TaskBox.Clear();current=PracticeFrame();ResetPlan();Sample(false);
@@ -294,12 +297,13 @@ namespace Jixiang
         void TaskChanged(object source,RoutedEventArgs args) {
             var c=(CheckBox)source;c.Foreground=ColorOf(c.IsChecked==true?"#5E8581":"#223D43");
             Count();
-            if(!busy && speech==null && !preparing) {current=PracticeFrame();ResetPlan();}
+            if(!busy && speech==null && !preparing) {recent.Clear();current=PracticeFrame();ResetPlan();}
         }
         void Count() {
             Text("Count").Text=Ui.T("已完成  ")+checklist.Count(c=>c.IsChecked==true)+" / "+checklist.Count;
         }
         void AddManual() {
+            recent.Clear();
             try {AddTask(TaskBox.Text);TaskBox.Clear();current=PracticeFrame();ResetPlan();Status(Ui.T("已添加待办。"));}
             catch(Exception ex) {Error(ex);}
         }
@@ -335,6 +339,7 @@ namespace Jixiang
             }
             var next=new Shell(false);
             next.profiles=profiles;next.vault=vault;
+            next.draftText=draftText;draftText=new DraftText();next.DraftStatus();
             next.Live.IsChecked=Live.IsChecked;
             for(int i=0;i<checklist.Count;i++) {
                 if(i>=3)next.AddTask((string)checklist[i].Content);
@@ -352,7 +357,7 @@ namespace Jixiang
             next.View.WindowState=View.WindowState;
             next.State();next.Status(Ui.T("已切换到中文，目标已重置。"));
             Application.Current.MainWindow=next.View;
-            next.View.Show();
+            ReleaseKeys();next.View.Show();
             View.Close();
         }
         void RefreshWindows() {
@@ -412,7 +417,7 @@ namespace Jixiang
             Photo(true);
         }
         void SetFrame(Frame f) {
-            marked.Clear();current=f;List.ItemsSource=f.Items;
+            choices=null;marked.Clear();current=f;List.ItemsSource=f.Items;
             if(f.Picture==null)Find<Canvas>("ImageCanvas").Children.Clear();
             if(f.Picture!=null) Paint();else Photo(false);
             Text("Details").Text=f.Items.Count+Ui.T(" 个控件")+(f.Partial?Ui.T(" · 部分读取"):"")+(f.Picture==null?Ui.T(" · 不含截图"):Ui.T(" · 含截图"));

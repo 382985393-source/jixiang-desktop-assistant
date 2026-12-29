@@ -193,7 +193,6 @@ namespace Jixiang
             {"连接中断，请检查模型服务。","Connection interrupted. Check the model service."},
             {"操作未完成，请检查目标窗口后重试。","Action incomplete. Check the target and try again."},
             {"启动失败，请检查 Windows 桌面组件和 .NET Framework 4.8。","Unable to start. Check Windows desktop components and .NET Framework 4.8."},
-            {"即象","Jixiang"},
             {"已暂停，恢复后请重新预览。","Paused. Preview again after restoring."},
             {"窗口失去焦点，已关闭麦克风。","Assistant lost focus. Microphone off."},
             {"已停止","Stopped"},

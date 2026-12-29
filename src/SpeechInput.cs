@@ -11,7 +11,7 @@ namespace Jixiang
     }
     sealed partial class Shell
     {
-        string originalSpeech,heldFinal;
+        string heldFinal;
         bool holding;
         float heldScore;
         void ReleaseF8() {
@@ -22,12 +22,8 @@ namespace Jixiang
             catch(InvalidOperationException){EndSpeech();Status(Ui.T("已停止收音。"));}
         }
         internal void PutDictation(string text) {
-            var corrected=profiles.Options.Correct(text);
-            Input.Text=corrected;
-            bool changed=corrected!=text;
-            originalSpeech=changed?text:null;
-            Visible(Btn("Original"),changed);Visible(Btn("Sample"),!changed);Visible(Btn("Sample2"),!changed&&target.Practice);
-            Status(changed?Ui.Pick("已应用听写词表，可恢复原文。","Glossary applied. You can restore the original."):Ui.T("已转成文字，请核对后预览。"));
+            choices=null;ResetPlan();draftText.Set(profiles.Options,text);DraftStatus();
+            Status(Ui.Pick("已存入草稿。点「草稿」核对、编辑或复制。","Open Draft to review, edit or copy."));
         }
     }
 }

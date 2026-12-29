@@ -1,18 +1,18 @@
 # 即象桌面助手 · Jixiang Desktop Assistant
 
-[Earlier Windows x64 portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0)
+**Windows x64 · 1.0.0-rc.1 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
 
-**v0.7.0 source preview**　Build both editions below for verified control states, guided steps, offline speech options and reusable routines. The portable download above runs v0.3.0.
+[Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
 
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [MIT](LICENSE)
 
-**Voice control for one Windows window.** Pick a window, inspect its controls, then say or type the action. Jixiang uses Windows UI Automation to invoke buttons, fill fields and toggle checkboxes without moving the pointer. Basic commands and speech recognition work offline. Choose the English or Simplified Chinese edition. Both include a language switch.
+**Voice control for one Windows window.** Pick a window, inspect its controls, then say or type the action. Jixiang Desktop Assistant uses Windows UI Automation to invoke buttons, fill fields and toggle checkboxes without moving the pointer. Basic commands and speech recognition work offline. Choose the English or Simplified Chinese edition. Both include a language switch.
 
 选一个窗口，用中文说出要做的事。可以先看每一步，也可以预先选定几个控件，在 30 秒内说一项、做一项。每项授权只用一次。基础操作无需账号或模型。
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
-## Build v0.7.0 from source
+## Build 1.0.0-rc.1 from source
 
 Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 
@@ -23,10 +23,21 @@ Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework
 
 The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified Chinese). Click **中文** or **English** in the title bar to switch. Switching keeps checklist entries, typed drafts and session settings. It clears the preview, discards the image and returns to the practice window. An external window must be selected again.
 
+## Try the candidate
+
+1. **Check speech.** Select a language and engine under **Speech & devices**. **Run sample** uses local synthesis. **Test mic · 5 s** opens the microphone. Stop and clear, change focus or close the dialog to discard the trial. If the check fails, type or check the [optional files](docs/Offline.md). A successful decode can still contain errors.
+2. **Guide in place.** Under **Speech & devices → Shortcut**, opt into Ctrl + Alt + J, K or L. Apply and return to the target. Numbers mode uses no microphone. In spoken guidance ask “Where is Filter?” Press again to finish or switch windows to cancel. Audio stays local and stops after 10 seconds. Review duplicate numbers yourself. F8 remains available inside the assistant on conflict.
+3. **Review dictation.** Both local and model dictation go to **Draft**. The latest draft stays in memory until replaced, discarded or closed with the app. Edit, restore, copy explicitly or discard. **Use as command** moves text into the command editor for a separate preview.
+4. **Try a guarded write.** Enter a short test draft and choose **Use current draft** as the shortcut mode. Focus a labelled, blank, standard single-line Windows Edit field. Press your shortcut and check the app, field and entire text. Ctrl + Alt + Enter confirms one write of up to 120 ordinary characters. Nothing is submitted automatically. If review is required, inspect the field before continuing. If unsupported, use **Copy only** and proceed manually. Whole-field replacement still uses the original preview path.
+5. **Correct a choice.** Within 30 seconds of seeing duplicate candidates, say “wait, the second one” or “use the second one” and preview again. Only the first four choices in the current set can be corrected this way. Refresh after a window change. Under **Glossary**, add `Mayple=Maple` for dictation only. Commands and service destinations stay unchanged.
+6. **Reuse verified steps.** Check two items in practice mode. Under **Routines**, choose 2–4 consecutive verified actions from the dropdown, name the routine and add it. **Dry run** only reads. Satisfied steps are skipped. A missing, ambiguous or reordered target blocks the whole routine. Apply to keep changes.
+
+See [compatibility and test coverage](docs/Checks.md). In-place modes are experimental. If a window is unsupported, select it manually and use the control list or snapshot guide.
+
 ## First run
 
 1. Leave **Practice · Today’s list** selected. Press **Preview**, then **Run 2 steps**. Reset with **Reset list**.
-2. Focus the assistant and press **F8**. Say `check Photos` or `check one`. **Live checks** applies high-confidence checkbox commands in practice mode for up to 30 seconds. **Dictate** transcribes a phrase into the editor.
+2. Focus the assistant and press **F8**. Say `check Photos` or `check one`. **Live checks** applies high-confidence checkbox commands in practice mode for up to 30 seconds. **Dictate** saves a phrase to **Draft**.
 3. Choose a non-sensitive application under **Target window**. Select a row or type a command. Press Enter to preview. Confirm each external step separately. The selected app must expose supported controls.
 4. To work by voice, Ctrl-select up to six controls, choose **Enable voice** and review the exact actions. Speak one action at a time. A matching command can act immediately. Each permission expires after use or 30 seconds. Text entry always requires manual review.
 
@@ -51,7 +62,7 @@ Numbers count rows in the current list. For example, `click #2` refers to row tw
 - **Review**. The assistant reads back supported checkbox, selection and expansion states. Typing, ordinary clicks and scrolling require a visual check. If more steps remain, choose **Reviewed · Preview remaining steps** and confirm separately. Refreshing never retries an action. A verified control state cannot prove that a transaction completed.
 - **History**. Review the last 24 actions for this target, including control number, operation, outcome, observable state and elapsed time. After a verified single toggle or expansion, **Undo preview** checks the target again before offering a reverse action. Confirm separately. Changing windows clears history.
 - **Mini bar**. Check the target and status, stop or expand to review. Keyboard shortcuts work while the assistant has focus.
-- **Speech & devices**. Set a separate recognition language, hold F8 and release to preview, or exclude apps by process name. Use one glossary pair per line, such as `JayShang=Jixiang`. Only dictation applies replacements. **Restore transcript** recovers the unedited text. After a correction or negation, repeat the command. Press Esc to stop and edit mistakes before previewing.
+- Under **Speech & devices**, enable hold-to-talk for F8 and release to preview. Repeat negative or incomplete commands.
 
 ## Model settings
 
@@ -75,7 +86,7 @@ Use HTTPS outside numeric loopback (`127.0.0.1` or `[::1]`). Omit credentials, q
 
 **Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or a standard request finishes. In guide mode the image remains until you clear it, exit or refresh. A reply can produce a preview or a text answer. External steps require confirmation.
 
-**F8** uses local recognition. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only fills the editor. Review the text before previewing a plan. A service can retain data or charge fees, including through a local relay.
+**F8** uses local recognition. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only updates the session draft. A service can retain data or charge fees, including through a local relay.
 
 ### Extending the protocols
 

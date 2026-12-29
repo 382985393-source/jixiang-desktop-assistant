@@ -49,14 +49,15 @@ namespace Jixiang
                 Parts.Select(p=>p.Match).Distinct().Count()!=Parts.Count || Parts[0].Direction!=0 ||
                 Parts.Skip(1).Any(p=>p.Direction!=1 && p.Direction!=-1))throw Bad();
         }
-        public static Recipe Create(string name,Target t,Frame frame,List<Step> steps) {
+        public static Recipe Create(string name,Target t,Frame frame,List<Step> steps,bool verified=false) {
             if(steps==null||frame.Partial||steps.Count<2||steps.Count>4)throw Bad();
             Commands.CheckPlan(steps);
             var r=new Recipe{Name=name.Trim(),Application=App(t),Parts=new List<RecipePart>()};
             int previous=0;
             foreach(var step in steps) {
                 if(!Attempt.Observable(step.Verb))throw Bad();
-                var i=frame.Resolve(step);
+                var i=verified?frame.ById(step.Id):frame.Resolve(step);
+                if(i.Identity!=step.Identity || (verified && !Attempt.Matches(step,frame)))throw Bad();
                 string key=Match(t,i);
                 if(frame.Items.Count(x=>Match(t,x)==key)!=1)throw Bad();
                 r.Parts.Add(new RecipePart{Role=i.Role,Match=key,Action=step.Verb,
@@ -65,23 +66,61 @@ namespace Jixiang
             }
             r.Validate();return r;
         }
-        public List<Step> Bind(Target t,Frame frame) {
+        internal List<Step> Inspect(Target t,Frame frame,IList<string> lines) {
             Validate();
-            var failed=new Notice(Ui.Pick("窗口、目标或顺序不匹配。请重新选择并读取。","Window, targets or order changed. Select the target and refresh."));
-            if(App(t)!=Application || frame.Partial)throw failed;
-            var result=new List<Step>();int previous=0;
+            var result=new List<Step>();int previous=0;bool blocked=false;
+            bool invalid=App(t)!=Application || frame.Partial;
             foreach(var p in Parts) {
                 var found=frame.Items.Where(i=>i.Role==p.Role && Match(t,i)==p.Match).ToArray();
-                if(found.Length!=1 || (previous!=0 && p.Direction!=Math.Sign(found[0].Id-previous)))throw failed;
-                var item=found[0];previous=item.Id;
-                if(Rules.Protected(item.Label))throw failed;
-                if((p.Action=="check" && item.Checked==true) || (p.Action=="uncheck" && item.Checked==false) ||
+                var item=found.Length==1?found[0]:null;
+                string issue=null;
+                if(invalid)issue=Ui.Pick("窗口不符或读取不全","Window mismatch or incomplete read");
+                else if(found.Length==0)issue=Ui.Pick("缺失","Missing");
+                else if(found.Length>1)issue=Ui.Pick("同名歧义","Ambiguous");
+                else if(Rules.Protected(item.Label))issue=Ui.Pick("已保护","Protected");
+                else if(previous!=0 && p.Direction!=Math.Sign(item.Id-previous))issue=Ui.Pick("顺序已变","Reordered");
+                else if((item.Kind=="check"&&!item.Checked.HasValue)||(item.Kind=="select"&&!item.Selected.HasValue))
+                    issue=Ui.Pick("状态未知","Unknown state");
+                string state=issue;
+                if(issue!=null)blocked=true;
+                else if((p.Action=="check" && item.Checked==true) || (p.Action=="uncheck" && item.Checked==false) ||
                    (p.Action=="select" && item.Selected==true) || (p.Action=="expand" && item.Kind=="collapse") ||
-                   (p.Action=="collapse" && item.Kind=="expand"))continue;
-                result.Add(new Step(item,p.Action));
+                   (p.Action=="collapse" && item.Kind=="expand"))state=Ui.Pick("已满足","Satisfied");
+                else {
+                    result.Add(new Step(item,p.Action));state=Ui.Pick("可用","Ready");
+                }
+                if(item!=null)previous=item.Id;
+                lines.Add((lines.Count+1)+"   "+Ui.T(Rules.Chinese(p.Action))+
+                    (item!=null && issue==null?" #"+item.Id:"")+"   ·   "+state);
             }
+            if(blocked)return null;
             if(result.Count!=0)Commands.CheckPlan(result);
             return result;
+        }
+        public List<Step> Bind(Target t,Frame frame) {
+            var result=Inspect(t,frame,new List<string>());
+            if(result==null)throw new Notice(Ui.Pick("窗口、目标或顺序不匹配。请重新选择并读取。","Window, targets or order changed. Select the target and refresh."));
+            return result;
+        }
+    }
+
+    sealed class Recent
+    {
+        Target owner;
+        readonly List<Step> steps=new List<Step>();
+        public void Clear(){owner=null;steps.Clear();}
+        public void Record(Target target,Step step,Outcome outcome) {
+            if(owner!=target)Clear();
+            if(outcome.State!=ResultKind.Verified || !Attempt.Matches(step,outcome.Frame) ||
+                step.Id<1 || step.Id>outcome.Frame.Items.Count || outcome.Frame.ById(step.Id).Identity!=step.Identity) {Clear();return;}
+            owner=target;
+            if(steps.Count==4)steps.RemoveAt(0);
+            steps.Add(step);
+        }
+        public IEnumerable<List<Step>> Ranges(Target target) {
+            if(owner==target)
+                for(int end=steps.Count;end>=2;end--)
+                    for(int start=0;start<=end-2;start++)yield return steps.GetRange(start,end-start);
         }
     }
     sealed class Preferences
@@ -89,6 +128,8 @@ namespace Jixiang
         public string Language {get;set;}
         public bool Hold {get;set;}
         public int Engine {get;set;}
+        public int Shortcut {get;set;}
+        public int QuickMode {get;set;}
         public string Words {get;set;}
         public string Exclusions {get;set;}
         public List<Recipe> Routines {get;set;}
@@ -102,7 +143,7 @@ namespace Jixiang
                 .Any(s=>String.Equals(Regex.Replace(s.Trim(),@"(?i)\.exe$",""),app,StringComparison.OrdinalIgnoreCase));
         }
         public void Validate() {
-            if(Engine<0 || Engine>2)throw new Notice(Ui.Pick("请重新选择语音引擎。","Choose a speech engine."));
+            if(Engine<0 || Engine>2 || Shortcut<0 || Shortcut>3 || QuickMode<0 || QuickMode>3)throw new Notice(Ui.Pick("请重新选择语音引擎。","Choose a speech engine."));
             if(Language!="auto" && Language!="zh" && Language!="en" || Routines==null || Routines.Count>20 ||
                 Routines.Any(r=>r==null) || Routines.Select(r=>r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Routines.Count)
                 throw new Notice(Ui.Pick("最多 20 个流程，名称不可重复。","Up to 20 routines with unique names."));

@@ -43,15 +43,17 @@ namespace Jixiang
         IntPtr device,header,data;
         bool prepared;
         static void Check(uint code) {
-            if(code!=0)throw new Notice(Ui.Pick("录音不可用，请检查麦克风和权限。","Check your microphone and recording permission."));
+            if(code!=0)throw VoiceCheck.Device(code);
         }
-        public AudioClip() {
+        public AudioClip(int seconds=15) {
+            if(seconds<1 || seconds>15)throw new ArgumentOutOfRangeException();
+            if(VoiceCheck.Denied())throw VoiceCheck.Device(0x80070005);
             try {
                 var fmt=new Format{Type=1,Channels=1,Rate=16000,ByteRate=32000,Align=2,Bits=16};
                 Check(waveInOpen(out device,UInt32.MaxValue,ref fmt,IntPtr.Zero,IntPtr.Zero,0));
                 data=Marshal.AllocHGlobal(Limit);
                 header=Marshal.AllocHGlobal((int)size);
-                Marshal.StructureToPtr(new Header{Data=data,Size=Limit},header,false);
+                Marshal.StructureToPtr(new Header{Data=data,Size=(uint)(32000*seconds)},header,false);
                 Check(waveInPrepareHeader(device,header,size));prepared=true;
                 Check(waveInAddBuffer(device,header,size));
                 Check(waveInStart(device));
@@ -150,6 +152,7 @@ namespace Jixiang
         internal void PreviewTranscript(string text,bool dictate) {
             if(dictate){PutDictation(text);return;}
             var phrase=text.Trim().TrimEnd('.','。','!','！');
+            if(CorrectChoice(phrase))return;
             if(Voice.StopWord(phrase) || SpeechCorrection.IsUncertain(phrase)) {
                 Cancel(Ui.Pick("已停止。请重新说完整口令。","Stopped. Repeat the complete command."));return;
             }
@@ -167,8 +170,8 @@ namespace Jixiang
             var text=Ui.Pick("接收地址和模型","Endpoint and model")+"\n"+dest.Address.AbsoluteUri+"\n"+dest.Model+
                 "\n\n"+seconds+Ui.Pick(" 秒录音 · 不含窗口和截图"," seconds of audio · No controls or screenshot")+
                 "\n"+(dest.Key.Length==0?Ui.T("未填密钥"):Ui.T("附带所填密钥"))+
-                Ui.Pick("\n服务可能保留录音或收费。听写只填入输入框，不触发操作。",
-                        "\nThe service may keep recordings or charge fees. The transcript only fills the editor.");
+                Ui.Pick("\n服务可能保留录音或收费。听写只生成临时草稿。",
+                        "\nThe service may keep recordings or charge fees. The transcript becomes a temporary draft.");
             return ReviewVoice(text,Ui.Pick("确认发送录音","Review audio"),Ui.T("仅发送这一次"));
         }
         async void Dictate() {

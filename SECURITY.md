@@ -2,7 +2,23 @@
 
 The desktop program runs as the current user. It does not install a service, request elevation, bind a listening port, register a global input hook, launch a shell or retry actions automatically. The build and test programs are separate. Tests start another copy of the test fixture and a temporary loopback HTTP server.
 
-## Version 0.7.0
+## Version 1.0.0-rc.1
+
+- A global shortcut is optional and off by default. It uses Windows hotkey registration without keyboard hooks. The current-window modes inspect the foreground target on demand, without taking pictures or calling configured models. The numbered overlay does not accept input. Anyone looking at your screen can see the preview.
+- Choosing a voice shortcut authorizes up to ten seconds of local audio each time you press it. Press again to finish or switch windows to cancel. A microphone trial records up to five seconds. The synthetic sample uses no microphone. Stop during offline recognition discards late output. Spoken stops apply after recognition.
+- Draft text and its original remain in process memory for the session. Only **Copy only** writes the draft to the system clipboard, where history or sync may retain it. An explicit move into the command editor makes text eligible for normal command or model review. Never dictate secrets.
+- Guarded writing requires a stable, readable, empty, labelled, single-line native Edit control and a separate confirmation. A focus, process, window, label or value change can block a write. Checks and the write are separate operations. Verify the target yourself. A readback mismatch or timeout after dispatch requires review. There is no automatic retry or submit. Disable the shortcut in shared environments.
+- A dry run uses current control data. Saved routines retain fingerprints and action order. Draft text, microphone samples and prior permissions are excluded. A configuration saved by an older version defaults the shortcut to off.
+
+## 中文 · 1.0.0-rc.1
+
+- 全局快捷键默认关闭，通过系统注册，无键盘钩子。仅在主动唤起时识别当前窗口，快捷模式不截图、不请求已配置的模型。标记层不接收输入。旁人可能看见预览。
+- 选择语音快捷模式后，每次按键最多在本机录音 10 秒，再按结束，切窗取消。主动试说最长 5 秒，无麦演练不收音。离线推理期间停止会丢弃晚到的结果。口头停止要等识别完成才生效。
+- 草稿和原文仅在会话内保留。只有点「仅复制」才写入系统剪贴板，系统历史或同步可能留存。主动移至指令框后可进入原有指令预览或模型确认流程。请勿听写秘密信息。
+- 快捷写入要求有标签、可读回的 Windows 标准单行空框和单独确认。焦点、进程、窗口、标签或内容变化可能阻断操作。检查与写入之间仍有时间差。结果不同或发出后超时，请手动核对。程序不会自动重试或提交。共用环境请关闭快捷键。
+- 试匹配只读取当前控件。保存流程只保留匹配摘要和动作顺序等必要信息，不保存听写、录音或旧授权。旧配置升级后默认不启用快捷键。
+
+## Existing controls · 既有保护
 
 - Read-only guidance blocks execution. A capture stays attached in guide mode until cleared, refreshed or dismissed. Sending it requires a separate decision. Excluding a process filters the list after eligible window titles have been enumerated.
 - Every planning, vision or speech probe uses a separate synthetic example with your selected model and authentication. Approval can result in a paid request. A catalog entry or a passed sample cannot predict every future response.
@@ -16,7 +32,7 @@ The desktop program runs as the current user. It does not install a service, req
 - Checks cover process identity, window handle, title, runtime element identity, type, name, available action and checkbox state where applicable. Checks reduce mistakes. They cannot make inspection and dispatch atomic. Reused controls and changes inside one page can be indistinguishable.
 - Password controls reported by the provider are skipped. Detected protected controls and incomplete scans prevent screenshot capture. Images can still include private content. Inspect the original in the send dialog. Avoid sensitive windows entirely.
 - Language changes invalidate the preview and return to practice. Only built-in labels are translated. Review external window titles, labels and values in their original language.
-- F8 commands and default dictation use the local speech engine. Microphone activation is explicit. Shortcuts work while the assistant is focused. Spoken commands can be misheard. Anyone nearby can speak during the listening interval. Each external voice permission applies to one reviewed action for up to 30 seconds.
+- F8 commands and default dictation use the local speech engine. Microphone activation is explicit. F8 works while the assistant is focused. Spoken commands can be misheard. Anyone nearby can speak during the listening interval. Each external voice permission applies to one reviewed action for up to 30 seconds.
 - Model access is optional. A request may contain the user task, control labels, kinds, state, window dimensions, an optional image with control positions and the configured authorization header. Planning and vision requests exclude audio. The chosen service can store, forward or charge for the data. Redirects are disabled. A loopback service may itself use the internet.
 - **Fetch models** and **Test connection** send the configured authorization header to the displayed catalog without tasks, screenshots or audio. Changing the URL or protocol clears the key. Keep secrets out of URLs and profile names.
 - Assigning a transcription profile enables optional audio upload. A separate confirmation covers a single recording of up to 15 seconds, the selected model, language and key. It excludes the task, window and screenshot. Review the destination before approving. The app does not save a recording or transcript history.

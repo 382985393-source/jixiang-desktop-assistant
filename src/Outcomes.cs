@@ -119,7 +119,9 @@ namespace Jixiang
             result.Milliseconds=watch.ElapsedMilliseconds;
             return result;
         }
+        readonly Recent recent=new Recent();
         void Record(Step step,Outcome result,bool undo) {
+            recent.Record(target,step,result);
             if(receipts.Count==24)receipts.Dequeue();
             receipts.Enqueue(result.Receipt(step));
             inverse=undo && result.State==ResultKind.Verified?Attempt.Inverse(step,result.Frame):null;

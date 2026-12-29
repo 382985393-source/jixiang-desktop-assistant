@@ -36,7 +36,11 @@ namespace Jixiang
             Desktop.SetDpi();
             Console.OutputEncoding=new UTF8Encoding(false);
             if (args.Contains("--fixture")) return Fixture(args.Contains("--states"));
+            if(args.Contains("--single-field"))return NativeWindow();
             try {
+                if(args.Contains("--corrupt-fixture")){Corrupted();return 0;}
+                if(args.Contains("--native-check")){TestNativeWindow();return 0;}
+                if(args.Contains("--bench")){Benchmark();return 0;}
                 if(args.Contains("--speech-check")){TestPacks();return 0;}
                 Logic();
                 ProfileChecks();
@@ -45,11 +49,11 @@ namespace Jixiang
                 Ui.English=true;
                 try {Network().GetAwaiter().GetResult();} finally {Ui.English=false;}
                 DiagnosticsTests().GetAwaiter().GetResult();
-                foreach(bool en in new[]{false,true}) {Ui.English=en;Cases();}
+                foreach(bool en in new[]{false,true}) {Ui.English=en;Cases();ReleaseCases();}
                 Ui.English=false;
                 TestSpeech();
                 TestPacks();
-                TestDesktop();
+                TestDesktop();TestNativeWindow();
                 StateControls();
                 TestUi();
                 Console.WriteLine("OK "+count+" passed");return 0;
@@ -160,7 +164,7 @@ namespace Jixiang
             var c=new CheckBox{Content="整理照片",Margin=new Thickness(0,6,0,6)};
             var b=new Button{Content="添加"};
             var unsafeButton=new Button{Content="删除"};
-            var w=new Window{Width=294,Height=190,Left=8,Top=8,Content=box,Title="Jixiang UIA fixture",
+            var w=new Window{Width=294,Height=190,Left=8,Top=8,Content=box,Title="Desktop Assistant UIA fixture",
                 ShowActivated=false,ShowInTaskbar=false,WindowStyle=WindowStyle.None,Opacity=0.03,Topmost=false};
             b.Click+=(s,e)=>{
                 if(c.IsChecked==true && t.Text=="hello") {
