@@ -1,5 +1,9 @@
 # 即象桌面助手 · Jixiang Desktop Assistant
 
+[Download the portable Windows x64 ZIP](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0)
+
+**Portable for Windows x64**　Extract the entire ZIP. Open `Jixiang.en.exe` for English or `Jixiang.exe` for Simplified Chinese. Start with the practice window. Requires .NET Framework 4.8. Type commands or use a matching Windows speech recognizer for offline voice control.
+
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [MIT](LICENSE)
 
 **Voice control for one Windows window.** Pick a window, inspect its controls, then say or type the action. Jixiang uses Windows UI Automation to invoke buttons, fill fields and toggle checkboxes without moving the pointer. Basic commands and speech recognition work offline. Choose the English or Simplified Chinese edition. Both include a language switch.
@@ -8,9 +12,9 @@
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
-## Build and try it
+## Build from source
 
-Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. This preview distributes source. Download the source ZIP, extract it to a fresh directory and run these commands there.
+Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 
 ```bat
 .\build.cmd

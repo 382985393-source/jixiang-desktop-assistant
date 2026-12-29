@@ -1,14 +1,18 @@
 # 即象桌面助手
 
+[下载 Windows x64 免安装包](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0)
+
+**Windows x64 免安装版**　完整解压 ZIP，双击 `Jixiang.exe` 启动中文版，或用 `Jixiang.en.exe` 启动英文版。先在练习窗口试用。需要 .NET Framework 4.8，离线语音需要对应的 Windows 语音识别组件，也可以打字。
+
 [English](README.md) · [安全与隐私](SECURITY.md) · [版本记录](CHANGELOG.md)
 
 即象桌面助手是一个开源的 Windows 语音控制工具。选定窗口后，可以用中文点击按钮、填写输入框、勾选、选择、展开或滚动。通过 Windows UI 自动化接口操作控件，不移动系统鼠标。基础指令和语音识别可离线使用。
 
 ![选窗口、确认两项操作、按口令执行](docs/voice.svg)
 
-## 运行
+## 从源码构建
 
-使用 Windows 10 22H2 或 Windows 11 的 64 位桌面和 .NET Framework 4.8。公开预览版提供源码。下载源码 ZIP 并完整解压，在解压目录打开命令提示符或 PowerShell，执行下面两行命令。构建不需要管理员权限，也不下载依赖。
+使用 Windows 10 22H2 或 Windows 11 的 64 位桌面和 .NET Framework 4.8。如需自行构建，下载源码 ZIP 并完整解压，在解压目录打开命令提示符或 PowerShell，执行下面两行命令。构建不需要管理员权限，也不下载依赖。
 
 ```bat
 .\build.cmd
