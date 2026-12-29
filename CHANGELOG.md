@@ -1,3 +1,23 @@
+# 0.7.0 · Guided desktop actions · 2026-12-29
+
+Windows x64 source preview. Extract the source and run `build.cmd` with .NET Framework 4.8. Open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The earlier portable ZIP remains on v0.3.0. Optional local engines require separate files.
+
+- Check toggle, selection and expansion states after dispatch. Pause on uncertain results. Inspect recent actions or preview a verified single-step reversal.
+- Test planning, vision and transcription independently with fictional controls, generated images and synthesized audio. Each real probe needs approval and may incur a charge.
+- Use read-only guidance, numbered highlights, a mini bar, hold-to-talk, dictation corrections and optional offline SenseVoiceSmall or Whisper tiny.
+- Save 2–4 supported steps as a routine. Refresh and confirm again before acting. Both editions share the same features.
+- Test coverage includes isolated Windows controls, loopback services and synthetic speech. Check machine-specific prerequisites. No live model or microphone claim.
+
+## 即象桌面助手 0.7.0 · 操作指引与结果核对
+
+Windows x64 源码预览版。解压源码后使用 .NET Framework 4.8 运行 `build.cmd`，启动 `out\Jixiang.exe` 中文版或 `out\Jixiang.en.exe` 英文版。旧免安装包保留在 v0.3.0。额外本地语音引擎需单独安装。
+
+- 勾选、选择、展开收起后读回状态。结果不明时暂停，可查看记录并预览已验证的单步反向操作。
+- 用虚构控件、图卡和合成短音分别自检规划、看图与转写。每次真实请求需确认，可能收费。
+- 新增只读指引、编号高亮、悬浮条、按住说话、听写纠词和可选的 SenseVoiceSmall、Whisper tiny 离线识别。
+- 保存 2 至 4 步常用流程，重新读取并确认后再操作。中英文功能同步。
+- 覆盖隔离窗口、模拟服务和合成语音。请按本机组件情况使用，未实测真实模型与真人麦克风。
+
 # 0.3.0 · Model settings · 2026-12-29
 
 - Assign separate profiles for planning, screenshot questions and dictation. Keep up to 32 profiles. Storage is session-only by default, with optional Windows encryption.

@@ -2,7 +2,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
  Title="即象桌面助手" Background="#F4F7F7" Foreground="#152F35" FontSize="14" FontFamily="Microsoft YaHei UI, Segoe UI"
- Width="1010" Height="694" MinWidth="854" MinHeight="600" WindowStartupLocation="CenterScreen"
+ Width="1050" Height="750" MinWidth="854" MinHeight="642" WindowStartupLocation="CenterScreen"
  WindowStyle="None" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <shell:WindowChrome.WindowChrome>
    <shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
@@ -112,7 +112,8 @@
  </Window.Resources>
 
  <Grid Background="#F4F7F7">
-  <Grid.RowDefinitions><RowDefinition Height="65"/><RowDefinition/><RowDefinition Height="50"/></Grid.RowDefinitions>
+ <Grid x:Name="Full">
+  <Grid.RowDefinitions><RowDefinition Height="65"/><RowDefinition Height="47"/><RowDefinition/><RowDefinition Height="50"/></Grid.RowDefinitions>
   <Border Background="White" BorderBrush="#DCE6E6" BorderThickness="0,0,0,1">
    <DockPanel Margin="24,0,12,0" LastChildFill="False" VerticalAlignment="Center">
     <Border CornerRadius="11" Width="37" Height="37" Background="#0C5759">
@@ -136,7 +137,16 @@
     </StackPanel>
    </DockPanel>
   </Border>
-  <Grid Grid.Row="1" Margin="24,20,24,0">
+  <DockPanel Grid.Row="1" Margin="24,8,24,2">
+   <Button x:Name="Guide" Padding="12,4" FontWeight="SemiBold" Foreground="#086F63"/>
+   <Button x:Name="Routines" Style="{StaticResource Bare}" Margin="6,0,0,0"/>
+   <Button x:Name="Speaking" Style="{StaticResource Bare}"/>
+   <Button x:Name="History" Style="{StaticResource Bare}"/>
+   <Button x:Name="Revert" Style="{StaticResource Bare}"/>
+   <Button x:Name="Mini" DockPanel.Dock="Right" Padding="12,4" Foreground="#075F56"/>
+   <TextBlock x:Name="Route" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" Margin="8,0,12,0"/>
+  </DockPanel>
+  <Grid Grid.Row="2" Margin="24,12,24,0">
    <Grid.ColumnDefinitions><ColumnDefinition Width="1.12*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
    <Border Style="{StaticResource Card}" Padding="20,17,20,12">
     <Grid>
@@ -248,6 +258,7 @@
        </Grid>
       </Border>
       <DockPanel Height="36" Margin="0,2,0,6" LastChildFill="False">
+       <Button x:Name="Original" Style="{StaticResource Bare}" Foreground="#086F63" Visibility="Collapsed"/>
        <Button x:Name="Sample" Style="{StaticResource Bare}" Foreground="#086F63" Content="试试两步指令"/>
        <Button x:Name="Sample2" Style="{StaticResource Bare}" Content="添加待办"/>
        <Button DockPanel.Dock="Right" Style="{StaticResource Bare}" x:Name="Clear" Content="清除"/>
@@ -280,10 +291,24 @@
     </Border>
    </Grid>
   </Grid>
-  <DockPanel Grid.Row="2" Margin="29,0,24,0">
+  <DockPanel Grid.Row="3" Margin="29,0,24,0">
    <Button x:Name="Stop" DockPanel.Dock="Right" Style="{StaticResource Bare}" Height="32" Foreground="#A34432" Content="停止   Esc"/>
    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#46706C" VerticalAlignment="Center" Margin="0,0,8,0"/>
    <TextBlock x:Name="Status" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis"/>
   </DockPanel>
+ </Grid>
+ <Border x:Name="Strip" Background="White" BorderBrush="#B7CBC6" BorderThickness="1" Visibility="Collapsed" Padding="17,10">
+  <DockPanel>
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+    <Button x:Name="StripTalk" Style="{StaticResource Action}" Height="39"/>
+    <Button x:Name="StripStop" Foreground="#A34432" Height="39" Margin="7,0"/>
+    <Button x:Name="ExpandBar" Height="39"/>
+   </StackPanel>
+   <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+    <TextBlock x:Name="StripWindow" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="#16594F"/>
+    <TextBlock x:Name="StripNext" TextTrimming="CharacterEllipsis" Foreground="#3F525B" Margin="0,4,0,0" FontSize="13"/>
+   </StackPanel>
+  </DockPanel>
+ </Border>
  </Grid>
 </Window>

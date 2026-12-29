@@ -24,7 +24,8 @@ namespace Jixiang
         }
         public bool StillMatches(Frame fresh) {
             return pending.All(s=>fresh.Items.Count>=s.Id && fresh.ById(s.Id).Identity==s.Identity &&
-                fresh.ById(s.Id).Checked==s.WasChecked);
+                fresh.ById(s.Id).Checked==s.WasChecked && fresh.ById(s.Id).Selected==s.WasSelected &&
+                fresh.ById(s.Id).Actions.Split('|').Contains(s.Verb));
         }
         public Step Use(Target window,string text,float score) {
             if(DateTime.UtcNow>=Until || window!=Window) throw new Notice(Ui.T("本次语音授权已结束。"));
@@ -43,6 +44,8 @@ namespace Jixiang
         public static IEnumerable<string> Phrases(Frame frame,bool chinese) {
             yield return chinese?"停止":"stop";
             yield return chinese?"取消":"cancel";
+            yield return chinese?"显示编号":"show numbers";
+            yield return chinese?"等一下":"wait";
             foreach (var item in frame.Items.Take(50)) {
                 foreach (var op in item.Actions.Split('|')) {
                     if (op=="write") continue;
@@ -65,16 +68,21 @@ namespace Jixiang
                 }
             }
         }
-        public static SpeechRecognitionEngine Create(Frame frame,bool dictate) {
+        public static SpeechRecognitionEngine Create(Frame frame,bool dictate,Preferences prefs=null) {
+            string lang=(prefs??new Preferences()).Recognition;
             var r=SpeechRecognitionEngine.InstalledRecognizers()
                 .OrderByDescending(p=>p.Culture.Name=="zh-CN")
-                .FirstOrDefault(p=>p.Culture.TwoLetterISOLanguageName==(Ui.English?"en":"zh"));
-            if (r==null) throw new Notice(Ui.T("缺少中文语音识别器。请安装 Windows 中文语音包，或直接打字。"));
+                .FirstOrDefault(p=>p.Culture.TwoLetterISOLanguageName==lang);
+            if (r==null) throw new Notice(lang=="zh"?Ui.Pick("缺少中文语音识别器，可改用文字。","Chinese recognition missing. Type instead."):
+                Ui.Pick("缺少英文语音识别器，可改用文字。","English speech recognition is missing. Type instead."));
             var engine=new SpeechRecognitionEngine(r);
             try {
                 if(dictate) engine.LoadGrammar(new DictationGrammar());
                 else {
-                    var phrases=Phrases(frame,r.Culture.TwoLetterISOLanguageName=="zh").Distinct().ToArray();
+                    var names=prefs==null?Enumerable.Empty<string>():prefs.Routines
+                        .Where(recipe=>recipe.Name.All(c=>Char.IsLetterOrDigit(c)||c==' '))
+                        .Select(recipe=>(lang=="zh"?"流程":"routine ")+recipe.Name);
+                    var phrases=Phrases(frame,lang=="zh").Concat(names).Distinct().ToArray();
                     var grammar=new GrammarBuilder{Culture=r.Culture};
                     grammar.Append(new Choices(phrases));
                     engine.LoadGrammar(new Grammar(grammar));
@@ -88,10 +96,10 @@ namespace Jixiang
         public static bool MatchesPermission(Step permission,Step next,float score) {
             return permission!=null && next!=null && score>=0.86f && permission.Verb!="write" &&
                 next.Identity==permission.Identity && next.Verb==permission.Verb &&
-                next.WasChecked==permission.WasChecked && next.Id==permission.Id;
+                next.WasSelected==permission.WasSelected && next.WasChecked==permission.WasChecked && next.Id==permission.Id;
         }
         public static bool StopWord(string text) {
-            return new[]{"停止","取消","stop","cancel"}.Contains(text.Trim().TrimEnd('。','.').ToLowerInvariant());
+            return new[]{"停止","取消","等一下","wait","stop","cancel"}.Contains(text.Trim().TrimEnd('。','.').ToLowerInvariant());
         }
     }
 }

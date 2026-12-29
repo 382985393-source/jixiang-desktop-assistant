@@ -1,8 +1,8 @@
 # 即象桌面助手 · Jixiang Desktop Assistant
 
-[Download the portable Windows x64 ZIP](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0)
+[Earlier Windows x64 portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0)
 
-**Portable for Windows x64**　Extract the entire ZIP. Open `Jixiang.en.exe` for English or `Jixiang.exe` for Simplified Chinese. Start with the practice window. Requires .NET Framework 4.8. Type commands or use a matching Windows speech recognizer for offline voice control.
+**v0.7.0 source preview**　Build both editions below for verified control states, guided steps, offline speech options and reusable routines. The portable download above runs v0.3.0.
 
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [MIT](LICENSE)
 
@@ -12,7 +12,7 @@
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
-## Build from source
+## Build v0.7.0 from source
 
 Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 
@@ -23,12 +23,14 @@ Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework
 
 The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified Chinese). Click **中文** or **English** in the title bar to switch. Switching keeps checklist entries, typed drafts and session settings. It clears the preview, discards the image and returns to the practice window. An external window must be selected again.
 
+## First run
+
 1. Leave **Practice · Today’s list** selected. Press **Preview**, then **Run 2 steps**. Reset with **Reset list**.
 2. Focus the assistant and press **F8**. Say `check Photos` or `check one`. **Live checks** applies high-confidence checkbox commands in practice mode for up to 30 seconds. **Dictate** transcribes a phrase into the editor.
 3. Choose a non-sensitive application under **Target window**. Select a row or type a command. Press Enter to preview. Confirm each external step separately. The selected app must expose supported controls.
 4. To work by voice, Ctrl-select up to six controls, choose **Enable voice** and review the exact actions. Speak one action at a time. A matching command can act immediately. Each permission expires after use or 30 seconds. Text entry always requires manual review.
 
-F8 and default dictation use the Windows desktop speech recognizer for the selected language. If it is missing, install a matching Windows speech pack or use typed commands. The program does not download speech models. Speech recognition needs microphone access.
+Windows recognition is the default. If unavailable, type commands, install the matching desktop speech pack or select [an optional SenseVoice or Whisper pack](docs/Offline.md). Live permissions always require Windows recognition. Hold mode and local neural engines only preview commands. The program does not download speech models. Speech recognition needs microphone access.
 
 **Esc** in the assistant cancels pending work. Audio capture stops when the assistant loses focus. Actions already dispatched to another application and requests already transmitted cannot be recalled.
 
@@ -42,14 +44,23 @@ F8 and default dictation use the Windows desktop speech recognizer for the selec
 
 Numbers count rows in the current list. For example, `click #2` refers to row two, while `click the second button` counts only buttons. Say one command at a time. The first ten positions support English number words.
 
+## One-minute exercise
+
+- **Guide me**. Reset the list, turn on the guide, enter `Where is Photos?` and choose **Show steps**. The checklist stays unchanged. For a selected window, capture it manually to see numbered highlights. Choose a number for duplicate labels. Refresh after the window moves or changes. Exiting clears the guide image and requires a fresh preview.
+- **Routines**. Exit the guide and preview `Check Photos then check Subtitles`. Open Routines, name it Morning, choose **Add** and apply. Enter `routine Morning` to preview again. Keep up to 20 named routines of 2–4 toggles, selections or expansions. Choose the window each time. The assistant matches controls again, skips satisfied states and stops for missing, reordered or ambiguous targets. Typing, clicks, scrolling and approvals cannot be saved in routines.
+- **Review**. The assistant reads back supported checkbox, selection and expansion states. Typing, ordinary clicks and scrolling require a visual check. If more steps remain, choose **Reviewed · Preview remaining steps** and confirm separately. Refreshing never retries an action. A verified control state cannot prove that a transaction completed.
+- **History**. Review the last 24 actions for this target, including control number, operation, outcome, observable state and elapsed time. After a verified single toggle or expansion, **Undo preview** checks the target again before offering a reverse action. Confirm separately. Changing windows clears history.
+- **Mini bar**. Check the target and status, stop or expand to review. Keyboard shortcuts work while the assistant has focus.
+- **Speech & devices**. Set a separate recognition language, hold F8 and release to preview, or exclude apps by process name. Use one glossary pair per line, such as `JayShang=Jixiang`. Only dictation applies replacements. **Restore transcript** recovers the unedited text. After a correction or negation, repeat the command. Press Esc to stop and edit mistakes before previewing.
+
 ## Model settings
 
 Choose **Model settings** to connect a local model or your own service. Basic commands work without a model.
 
 1. Name a profile and select its protocol. You can keep up to 32 profiles. Enter a service URL and, if required, a key. A change of URL or protocol clears the key.
-2. Type the model ID or choose **Fetch models**. **Test connection** also requests the displayed catalog with the configured key. Both commands send no task, image or audio. A successful check confirms catalog access only. A service can support generation without a catalog. You can still enter the ID manually.
+2. Type the model ID or choose **Fetch models**. **Test connection** also requests the displayed catalog with the configured key. Both commands send no task, image or audio. A successful check confirms catalog access only. Choose **Plan**, **Vision** or **Speech** to try a separate sample with the selected profile. Inspect the fictional controls, generated circles or synthesized phrase and recipient before approving each real request. The service may charge you. No desktop data or microphone audio is used in these probes. Reported capabilities, sample outcomes and elapsed times are separate. Changing the configuration invalidates results. A service can support generation without a catalog. You can still enter the ID manually.
 3. Assign profiles under **Planning**, **Vision** and **Dictation**. For example, use a local model for text, an image-capable model for screenshots and Windows speech for dictation. A missing assignment stops that request.
-4. Choose **Apply**. Settings stay in memory by default. To reuse them, select **Save encrypted profiles and keys on this device** before applying. Both editions in the same folder can open saved profiles under the same Windows account. Uncheck and apply to clear the saved set. See [storage and privacy](SECURITY.md).
+4. Choose **Apply**. Settings stay in memory by default. To reuse them, select **Encrypt all settings, routines and keys here** before applying. Both editions in the same folder can open saved profiles under the same Windows account. Uncheck and apply to clear the saved set. See [storage and privacy](SECURITY.md).
 
 | Protocol | Use | Address |
 | --- | --- | --- |
@@ -62,9 +73,9 @@ Choose **Model settings** to connect a local model or your own service. Basic co
 
 Use HTTPS outside numeric loopback (`127.0.0.1` or `[::1]`). Omit credentials, query strings and fragments from URLs. For a custom base path, include its version or a trailing slash. Verify the final destination at every prompt. Catalog retrieval stops after six pages or 1,500 IDs. Actual model capabilities and access vary.
 
-**Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or the request finishes. A reply can produce a preview or a text answer. External steps require confirmation.
+**Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or a standard request finishes. In guide mode the image remains until you clear it, exit or refresh. A reply can produce a preview or a text answer. External steps require confirmation.
 
-**F8** always uses the Windows recognizer. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only fills the editor. Review the text before previewing a plan. A service can retain data or charge fees, including through a local relay.
+**F8** uses local recognition. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only fills the editor. Review the text before previewing a plan. A service can retain data or charge fees, including through a local relay.
 
 ### Extending the protocols
 
@@ -88,6 +99,8 @@ The test runner builds an isolated fixture window, exercises real UI Automation 
 | [Services.cs](src/Services.cs) and [Dictation.cs](src/Dictation.cs) | Transport, catalog lookup and opt-in audio transcription |
 | [Planner.cs](src/Planner.cs) | Model payloads and response validation |
 | [Shell.cs](src/Shell.cs) and [Interaction.cs](src/Interaction.cs) | WPF window, practice tasks, consent and cancellation |
+
+See the [bilingual compatibility table and issue template](docs/Checks.md).
 
 ### Limits
 

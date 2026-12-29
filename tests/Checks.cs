@@ -35,16 +35,22 @@ namespace Jixiang
         public static int Main(string[] args) {
             Desktop.SetDpi();
             Console.OutputEncoding=new UTF8Encoding(false);
-            if (args.Contains("--fixture")) return Fixture();
+            if (args.Contains("--fixture")) return Fixture(args.Contains("--states"));
             try {
+                if(args.Contains("--speech-check")){TestPacks();return 0;}
                 Logic();
                 ProfileChecks();
                 ProtocolChecks().GetAwaiter().GetResult();
                 Network().GetAwaiter().GetResult();
                 Ui.English=true;
                 try {Network().GetAwaiter().GetResult();} finally {Ui.English=false;}
+                DiagnosticsTests().GetAwaiter().GetResult();
+                foreach(bool en in new[]{false,true}) {Ui.English=en;Cases();}
+                Ui.English=false;
                 TestSpeech();
+                TestPacks();
                 TestDesktop();
+                StateControls();
                 TestUi();
                 Console.WriteLine("OK "+count+" passed");return 0;
             } catch(Exception e) {
@@ -148,7 +154,7 @@ namespace Jixiang
                 heard=result.Text;score=result.Confidence;
             }
         }
-        static int Fixture() {
+        static int Fixture(bool states) {
             var box=new StackPanel{Margin=new Thickness(16)};
             var t=new TextBox{Height=28};AutomationProperties.SetName(t,"新待办");
             var c=new CheckBox{Content="整理照片",Margin=new Thickness(0,6,0,6)};
@@ -163,11 +169,68 @@ namespace Jixiang
                 }
             };
             box.Children.Add(t);box.Children.Add(c);box.Children.Add(b);box.Children.Add(unsafeButton);
+            if(states) {
+                w.Height=310;w.Width=355;box.Children.Clear();
+                var tabs=new TabControl{Height=90};
+                tabs.Items.Add(new TabItem{Header="Summary",IsSelected=true});
+                tabs.Items.Add(new TabItem{Header="Details"});
+                box.Children.Add(tabs);
+                var group=new Expander{Header="Filters",Content=new TextBlock{Text="Blue"}};
+                AutomationProperties.SetName(group,"Filters");
+                box.Children.Add(group);
+            }
             w.ContentRendered+=(s,e)=>{Console.WriteLine(new WindowInteropHelper(w).Handle.ToInt64());Console.Out.Flush();};
-            Task.Run(()=>{Console.ReadLine();w.Dispatcher.BeginInvoke(new Action(w.Close));});
+            Task.Run(()=>{
+                string line;
+                while(states && !String.IsNullOrEmpty(line=Console.ReadLine())) {
+                    if(line=="move")w.Dispatcher.Invoke(new Action(()=>w.Left+=25));
+                    if(line=="title")w.Dispatcher.Invoke(new Action(()=>w.Title="Updated fixture"));
+                    Console.WriteLine("ready");Console.Out.Flush();
+                }
+                if(!states)Console.ReadLine();
+                w.Dispatcher.BeginInvoke(new Action(w.Close));
+            });
             var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(35)};
             timer.Tick+=(s,e)=>w.Close();timer.Start();
             return new Application().Run(w);
+        }
+        static void StateControls() {
+            var info=new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"--fixture --states"){
+                UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardInput=true,CreateNoWindow=true};
+            using(var child=Process.Start(info)) {
+                try {
+                    var ready=child.StandardOutput.ReadLineAsync();
+                    if(!ready.Wait(8000))throw new Exception("fixture timeout");
+                    Thread.Sleep(200);
+                    var t=Desktop.Inspect(new IntPtr(Int64.Parse(ready.Result)));
+                    Check(t!=null && t.Pid==child.Id,"selection and expansion fixture bound");
+                    var ct=CancellationToken.None;
+                    foreach(var verb in new[]{"select","expand","collapse"}) {
+                        var f=Desktop.Read(t,false,ct);
+                        var item=f.Items.Single(i=>i.Label==(verb=="select"?"Details":"Filters") && i.Kind==verb);
+                        var next=new Step(item,verb);
+                        int countSent=0;
+                        Desktop.Execute(t,next,ct,()=>countSent++);
+                        var observed=Attempt.Observe(next,()=>Task.Run(()=>Desktop.Read(t,false,ct)),ct)
+                            .GetAwaiter().GetResult();
+                        Check(countSent==1 && Attempt.Matches(next,observed),"real UIA verified "+verb);
+                        if(verb=="select")Check(observed.Items.Any(i=>i.Label=="Summary" && i.Selected==false),"old tab deselected");
+                        Reject(()=>Desktop.Execute(t,next,ct),"real UIA refuses stale "+verb);
+                    }
+                    var previous=Desktop.Read(t,false,ct);
+                    child.StandardInput.WriteLine("move");
+                    Check(child.StandardOutput.ReadLineAsync().Wait(3500)&&!Desktop.InPlace(t,previous),"motion invalidates guide and target area");
+                    var fresh=Desktop.Read(t,false,ct);
+                    var step=new Step(fresh.Items.Single(i=>i.Kind=="expand"),"expand");
+                    child.StandardInput.WriteLine("title");
+                    Check(child.StandardOutput.ReadLineAsync().Wait(3500),"target changed during review");
+                    int sent=0;
+                    Reject(()=>Desktop.Execute(t,step,ct,()=>sent++),"changed title refuses permission");
+                    Check(sent==0,"target drift dispatch count is zero");
+                } finally {
+                    if(!child.HasExited){child.StandardInput.WriteLine();child.WaitForExit(2500);}
+                }
+            }
         }
         static void TestDesktop() {
             var start=new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"--fixture"){
@@ -260,12 +323,31 @@ namespace Jixiang
                     Render(s,Ui.English?"en-window":"window");
                     press("Capture");
                     Until(()=>picker.IsEnabled && s.Find<Border>("Photo").IsVisible,"single-window preview");
+                    press("Guide");
+                    task.Text=Ui.Pick("整理照片在哪里？","Where is 整理照片?");
+                    press("Preview");Pump(80);
+                    var canvas=s.Find<Canvas>("ImageCanvas");
+                    var box=canvas.Children.OfType<Border>().Single(i=>i.Child==null);
+                    var area=list.Items.Cast<Item>().Single(i=>i.Kind=="check").Bounds;
+                    foreach(double zoom in new[]{1.0,1.25,1.5}) {
+                        Check(Math.Abs((Canvas.GetLeft(box)-area.X)*zoom)<0.5 && Math.Abs((Canvas.GetTop(box)-area.Y)*zoom)<0.5 &&
+                            Math.Abs((box.Width-area.Width)*zoom)<0.5 && Math.Abs((box.Height-area.Height)*zoom)<0.5,
+                            "overlay geometry at scale "+zoom);
+                    }
+                    Check(!s.Find<Button>("Run").IsVisible && !s.Find<Button>("Arm").IsEnabled,"external guide is read only");
+                    Render(s,Ui.English?"marked-en":"marked-zh");
+                    press("Guide");
+                    Check(!s.Find<Border>("Photo").IsVisible,"exit clears guide capture");
                     press("Discard");
                     Check(!s.Find<Border>("Photo").IsVisible && s.Find<Canvas>("ImageCanvas").Children.Count==0,"discard screenshot");
                     task.Text=Ui.English?"Type into #1 hello then check #2":"在新待办输入 hello，然后勾选整理照片";
                     press("Preview");press("Run");
                     Until(()=>picker.IsEnabled && s.Find<Button>("Run").IsVisible,"next step waits");
                     Check(!list.Items.Cast<Item>().Any(i=>i.Checked==true),"no silent step two");
+                    Check(s.Find<TextBlock>("Status").Text.Contains(Ui.Pick("待核对","Needs review")),"unreadable action stops sequence");
+                    press("Run");
+                    Until(()=>picker.IsEnabled && s.Find<Button>("Run").IsVisible,"fresh preview after human review");
+                    Check(!list.Items.Cast<Item>().Any(i=>i.Checked==true),"review alone never dispatches");
                     press("Run");
                     Until(()=>picker.IsEnabled && list.Items.Cast<Item>().Any(i=>i.Checked==true),"confirmed step two");
                     task.Text="点击 添加";press("Preview");
@@ -300,6 +382,7 @@ namespace Jixiang
             s.View.ShowActivated=false;s.View.ShowInTaskbar=false;s.View.Show();Pump(180);
             Action<string> press=name=>s.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Render(s,"home");
+            ToolsUi(s,press);
             CheckConsent(s);
             ModelUi(s);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"startup");
@@ -322,12 +405,15 @@ namespace Jixiang
             Check(s.Find<TextBlock>("Count").Text.EndsWith("1 / 3"),"stop prevents next action");
             UiTarget(s,press);
             s.View.Width=1010;s.View.Height=694;
-            press("Reset");press("Locale");Pump(220);
+            press("Reset");press("Preview");s.Find<TextBox>("TaskInput").Text="Safe";press("Locale");Pump(220);
             s=Shell.Current;
+            Scenario(15,!s.Find<Button>("Run").IsVisible && s.Find<TextBox>("TaskInput").Text=="Safe");
+            s.Find<TextBox>("TaskInput").Clear();
             Check(Ui.English && s.View.Title=="Jixiang Desktop Assistant","switch to English");
             Check(s.Find<Button>("Preview").Content.ToString()=="Preview","English buttons");
             Check(s.Find<TextBox>("Request").Text=="Check Photos then check Subtitles","English example");
             Render(s,"en-home");
+            ToolsUi(s,press);
             CheckConsent(s);
             ModelUi(s);
             press("Preview");Pump(120);Render(s,"en-preview");
@@ -370,6 +456,7 @@ namespace Jixiang
             s.Find<TextBox>("TaskInput").Text="Keep me";
             press("Locale");Pump(200);s=Shell.Current;
             Check(!Ui.English && s.View.Title=="即象桌面助手" && s.Find<TextBox>("TaskInput").Text=="Keep me","switch back, preserve draft");
+            Scenario(15,!s.Find<Button>("Run").IsVisible && s.Find<TextBox>("TaskInput").Text=="Keep me");
             Check(!s.Find<Button>("Run").IsVisible,"switch invalidates previous plan");
             s.View.Close();app.Shutdown();
         }

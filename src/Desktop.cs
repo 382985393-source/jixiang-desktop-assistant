@@ -83,7 +83,7 @@ namespace Jixiang
         static Item Describe(AutomationElement e,Rect rect) {
             var a=e.Current;
             string kind=null;
-            bool? tick=null;
+            bool? tick=null,selected=null;
             var c=a.ControlType;
             object obj;
             if(c==ControlType.Edit || c==ControlType.Document) {
@@ -95,7 +95,9 @@ namespace Jixiang
             } else if ((c==ControlType.Button || c==ControlType.Hyperlink || c==ControlType.MenuItem) &&
                       Has(e,InvokePattern.Pattern)) kind="click";
             else if ((c==ControlType.TabItem || c==ControlType.RadioButton || c==ControlType.ListItem || c==ControlType.TreeItem) &&
-                      Has(e,SelectionItemPattern.Pattern)) kind="select";
+                      e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out obj)) {
+                kind="select";selected=((SelectionItemPattern)obj).Current.IsSelected;
+            }
             else if (e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out obj)) {
                 var state=((ExpandCollapsePattern)obj).Current.ExpandCollapseState;
                 if(state==ExpandCollapseState.Collapsed) kind="expand";
@@ -111,7 +113,7 @@ namespace Jixiang
             int[] runtime=e.GetRuntimeId();
             if (runtime==null || runtime.Length==0) return null;
             string key=String.Join(".",runtime)+"|"+a.AutomationId+"|"+c.Id;
-            return new Item{Key=key,Label=label,Kind=kind,Checked=tick,Bounds=rect,Element=e};
+            return new Item{Key=key,Label=label,Kind=kind,Checked=tick,Selected=selected,Bounds=rect,Element=e};
         }
         sealed class Scan
         {
@@ -125,7 +127,7 @@ namespace Jixiang
             public bool Sensitive;
             public Scan(Target t,Rect box,CancellationToken token) {
                 target=t;window=box;cancel=token;
-                Frame.Width=(int)box.Width; Frame.Height=(int)box.Height;
+                Frame.Area=box;Frame.Width=(int)box.Width; Frame.Height=(int)box.Height;
             }
             public void Walk(AutomationElement parent,int depth) {
                 if (depth>28) {Frame.Partial=true;return;}
@@ -158,6 +160,10 @@ namespace Jixiang
             if (!GetWindowRect(t.Window,out b) || b.Right<=b.Left || b.Bottom<=b.Top)
                 throw new Notice(Ui.T("无法读取窗口大小。"));
             return new Rect(b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top);
+        }
+        public static bool InPlace(Target t,Frame f) {
+            if(t.Practice || f.Area.IsEmpty || f.Area.Width<=0)return false;
+            try { Verify(t);return f.Area==Area(t); } catch(Exception){return false;}
         }
         public static Frame Read(Target t,bool image,CancellationToken token) {
             token.ThrowIfCancellationRequested();
@@ -206,7 +212,7 @@ namespace Jixiang
                 }
             }
         }
-        public static void Execute(Target t,Step step,CancellationToken token) {
+        public static void Execute(Target t,Step step,CancellationToken token,Action dispatch=null) {
             var fresh=Read(t,false,token);
             Item i=fresh.Resolve(step);
             var e=i.Element;
@@ -214,9 +220,11 @@ namespace Jixiang
                 e.Current.IsOffscreen || !Automation.Compare(AutomationElement.FromHandle(t.Window),Root(e,t)))
                 throw new Notice(Ui.T("目标不可用，请重新读取。"));
             var last=Describe(e,i.Bounds);
-            if (last==null || last.Identity!=step.Identity || last.Checked!=step.WasChecked)
+            if (last==null || last.Identity!=step.Identity || last.Checked!=step.WasChecked || last.Selected!=step.WasSelected || last.Kind!=i.Kind)
                 throw new Notice(Ui.T("控件已变化，请重新预览。"));
             Verify(t);
+            token.ThrowIfCancellationRequested();
+            if(dispatch!=null)dispatch();
             token.ThrowIfCancellationRequested();
             switch(step.Verb) {
                 case "click":Pattern<InvokePattern>(e,InvokePattern.Pattern,token).Invoke();break;

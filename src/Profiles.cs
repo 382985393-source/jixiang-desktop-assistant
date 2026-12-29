@@ -30,9 +30,11 @@ namespace Jixiang
         public string Vision {get;set;}
         public string Speech {get;set;}
         public bool Remember {get;set;}
-        public Profiles() {Items=new List<Profile>();Version=1;}
+        public Preferences Options {get;set;}
+        public Profiles() {Options=new Preferences();Items=new List<Profile>();Version=1;}
         public Profiles Copy() {
             var b=(Profiles)MemberwiseClone();
+            b.Options=Options.Copy();
             b.Items=Items.Select(p=>p.Copy()).ToList();
             return b;
         }
@@ -53,6 +55,8 @@ namespace Jixiang
         public void Validate() {
             if(Version!=1 || Items==null || Items.Count>32)
                 throw new Notice(Ui.Pick("配置不可用或超过 32 组。","Invalid settings or more than 32 profiles."));
+            if(Options==null)throw new Notice(Ui.T("请检查模型设置。"));
+            Options.Validate();
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var ids=new HashSet<string>();
             foreach(var p in Items) {

@@ -8,13 +8,19 @@ using System.Text.RegularExpressions;
 namespace Jixiang
 {
     // Only messages written by us are safe for the status bar.
-    sealed class Notice : Exception { public Notice(string message) : base(message) {} }
+    class Notice : Exception { public Notice(string message) : base(message) {} }
+
+    sealed class Ambiguous : Notice {
+        public readonly Item[] Choices;
+        public Ambiguous(Item[] choices):base(Ui.T("有多个匹配项，请指定编号。")) {Choices=choices;}
+    }
 
     sealed class Item
     {
         public int Id;
         public string Key, Label, Kind;
-        public bool? Checked;
+        public bool? Checked, Selected;
+        public string Role {get{return Kind=="expand" || Kind=="collapse"?"branch":Kind;}}
         public System.Windows.Rect Bounds;
         public System.Windows.Automation.AutomationElement Element;
         public string Actions {
@@ -22,10 +28,10 @@ namespace Jixiang
         }
         public string Caption {
             get { return Kind=="check" ? (Checked==true?Ui.T("已勾选"):Ui.T("未勾选")) :
-                         Kind=="write"?Ui.T("输入框"):Kind=="select"?Ui.T("选项"):Kind=="scroll"?Ui.T("滚动区"):
+                         Kind=="write"?Ui.T("输入框"):Kind=="select"?(Selected==true?Ui.Pick("已选中","Selected"):Ui.T("选项")):Kind=="scroll"?Ui.T("滚动区"):
                          Kind=="expand"?Ui.T("可展开"):Kind=="collapse"?Ui.T("可收起"):Ui.T("按钮"); }
         }
-        public string Identity { get { return Kind+"\n"+Key+"\n"+Label; } }
+        public string Identity { get { return Role+"\n"+Key+"\n"+Label; } }
         public string Number { get {return Id.ToString("00",CultureInfo.InvariantCulture);} }
         public string Name { get { return Label; } }
         public string Type { get { return Caption; } }
@@ -37,6 +43,7 @@ namespace Jixiang
         public bool Partial;
         public byte[] Picture;
         public int Width, Height;
+        public System.Windows.Rect Area;
         public void Add(Item i) { i.Id=Items.Count+1; Items.Add(i); }
         public Item ById(int id) {
             if (id < 1 || id > Items.Count) throw new Notice(Ui.T("编号已失效，请重新读取窗口。"));
@@ -44,7 +51,7 @@ namespace Jixiang
         }
         public Item Resolve(Step step) {
             var same=Items.Where(i=>i.Identity==step.Identity).ToList();
-            if (same.Count!=1 || same[0].Checked!=step.WasChecked)
+            if (same.Count!=1 || same[0].Id!=step.Id || same[0].Selected!=step.WasSelected || same[0].Checked!=step.WasChecked)
                 throw new Notice(Ui.T("目标或勾选状态已变化。请检查窗口后重新预览。"));
             Rules.Allow(same[0],step.Verb,step.Value);
             return same[0];
@@ -54,12 +61,13 @@ namespace Jixiang
     sealed class Step
     {
         public readonly string Verb, Value, Identity, Label;
-        public readonly bool? WasChecked;
+        public readonly bool? WasChecked, WasSelected;
+        public readonly string Role;
         public readonly int Id;
         public Step(Item item,string verb,string value="") {
             Rules.Allow(item,verb,value);
             Verb=verb; Value=value; Identity=item.Identity; Label=item.Label;
-            WasChecked=item.Checked; Id=item.Id;
+            WasChecked=item.Checked; WasSelected=item.Selected; Role=item.Role; Id=item.Id;
         }
         public string Title { get {
             string op=Ui.T(Rules.Chinese(Verb));
@@ -91,7 +99,7 @@ namespace Jixiang
                     Regex.IsMatch(text,@"(?i)^\s*(javascript:|data:|file:|ms-[a-z]+:)|密码|验证码|私钥|password|otp\b|api[_ -]?key|\d{12,}"))
                     throw new Notice(Ui.T("请使用 1 至 320 个普通字符，敏感内容请手动输入。"));
             } else if (text!="") throw new Notice(Ui.T("操作包含多余参数，已拦截。"));
-            if ((op=="check" && item.Checked==true) || (op=="uncheck" && item.Checked==false))
+            if ((op=="select" && item.Selected==true) || (op=="check" && item.Checked==true) || (op=="uncheck" && item.Checked==false))
                 throw new Notice(Ui.T("目标已是指定状态，无需切换。"));
         }
         public static string Chinese(string op) {
@@ -160,7 +168,7 @@ namespace Jixiang
                 }
             }
             var opts=f.Items.Where(i=>i.Actions.Split('|').Contains(op) && (key=="" || Norm(i.Label)==key)).ToArray();
-            if (opts.Length>1) throw new Notice(Ui.T("有多个匹配项，请指定编号。"));
+            if (opts.Length>1) throw new Ambiguous(opts);
             if (opts.Length!=1) throw new Notice(Ui.T("没有匹配控件，请核对名称、编号和动作。"));
             return opts[0];
         }

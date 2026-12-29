@@ -116,13 +116,52 @@ namespace Jixiang
 
     sealed partial class Shell
     {
+        bool nativeCapture,nativeDictate;
+        void StartNative(bool dictate,bool hold) {
+            if(!LocalSpeech.Present(profiles.Options.Engine)) {
+                Status(Ui.Pick("未找到离线语音包，请在语音与设备中切换引擎。","Missing offline pack. Switch engines under Speech & devices."),true);return;
+            }
+            try {
+                recording=new AudioClip();nativeCapture=true;nativeDictate=dictate;holding=hold;busy=true;
+                recordingTimer.Tick+=RecordingLimit;recordingTimer.Start();State();
+                Status(hold?Ui.Pick("本地收音 · 松开 F8 预览，Esc 放弃。","Local audio · Release F8 to preview. Esc discards."):
+                    Ui.Pick("本地收音 · 最长 15 秒。再次按 F8 结束，Esc 放弃。","Local audio · 15 seconds max. F8 to finish. Esc discards."));
+            } catch(Exception e){CancelRecording();State();Error(e);}
+        }
+        async void FinishNative() {
+            if(!nativeCapture || recording==null)return;
+            byte[] data=null;
+            bool dictate=nativeDictate;
+            int kind=profiles.Options.Engine;
+            string language=profiles.Options.Recognition;
+            try {data=recording.Finish();}
+            catch(Exception ex){Error(ex);return;}
+            finally {CancelRecording();State();}
+            var token=Begin();
+            Status(Ui.Pick("正在本机识别 · Esc 取消","Recognizing locally · Esc to cancel"));
+            string text=null;
+            try {
+                text=await Task.Run(()=>LocalSpeech.Recognize(kind,language,data,token));
+                token.ThrowIfCancellationRequested();
+            } catch(OperationCanceledException){return;}catch(Exception e){if(!token.IsCancellationRequested)Error(e);return;}
+            finally {Array.Clear(data,0,data.Length);Finish();}
+            if(!closed && !token.IsCancellationRequested)PreviewTranscript(text,dictate);
+        }
+        internal void PreviewTranscript(string text,bool dictate) {
+            if(dictate){PutDictation(text);return;}
+            var phrase=text.Trim().TrimEnd('.','。','!','！');
+            if(Voice.StopWord(phrase) || SpeechCorrection.IsUncertain(phrase)) {
+                Cancel(Ui.Pick("已停止。请重新说完整口令。","Stopped. Repeat the complete command."));return;
+            }
+            Input.Text=phrase;Preview();
+        }
         AudioClip recording;
         readonly DispatcherTimer recordingTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
         void RecordingLimit(object sender,EventArgs args) {if(recording!=null)Dictate();}
         void CancelRecording() {
             if(recording==null)return;
             recordingTimer.Stop();recordingTimer.Tick-=RecordingLimit;
-            recording.Dispose();recording=null;busy=false;
+            recording.Dispose();recording=null;busy=false;nativeCapture=false;nativeDictate=false;holding=false;
         }
         internal Window ReviewAudio(Service dest,int seconds) {
             var text=Ui.Pick("接收地址和模型","Endpoint and model")+"\n"+dest.Address.AbsoluteUri+"\n"+dest.Model+
@@ -133,6 +172,7 @@ namespace Jixiang
             return ReviewVoice(text,Ui.Pick("确认发送录音","Review audio"),Ui.T("仅发送这一次"));
         }
         async void Dictate() {
+            if(nativeCapture){FinishNative();return;}
             var dest=profiles.Dictation();
             if(dest==null){Listen(true);return;}
             if(recording==null) {
@@ -157,9 +197,9 @@ namespace Jixiang
                 var token=Begin();
                 Status(Ui.Pick("正在转写 · Esc 取消","Transcribing · Esc to cancel"));
                 try {
-                    var result=await Transcription.Send(dest,data,Ui.English?"en":"zh",token);
+                    var result=await Transcription.Send(dest,data,profiles.Options.Recognition,token);
                     token.ThrowIfCancellationRequested();
-                    Input.Text=result;Status(Ui.T("已转成文字，请核对后预览。"));
+                    PutDictation(result);
                 } catch(OperationCanceledException){} catch(Exception e){Error(e);}
                 finally {Finish();}
             } finally {Array.Clear(data,0,data.Length);}

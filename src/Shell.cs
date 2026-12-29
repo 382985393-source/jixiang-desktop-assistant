@@ -17,7 +17,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Jixiang Desktop Assistant")]
 [assembly: AssemblyProduct("Jixiang Desktop Assistant")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
 
 namespace Jixiang
 {
@@ -103,10 +103,18 @@ namespace Jixiang
             View.Closing+=(s,e)=>{closed=true; Cancel(Ui.T("已停止"));profiles=new Profiles();};
             View.PreviewKeyDown+=(s,e)=>{
                 if(e.Key==Key.Escape) {e.Handled=true;Cancel(Ui.T("已停止。已发出的操作无法撤回。"));}
-                if(e.Key==Key.F8 && !e.IsRepeat) {e.Handled=true;Listen(false);}
+                if(e.Key==Key.F8) {
+                    e.Handled=true;
+                    if(!e.IsRepeat)Listen(false,null,profiles.Options.Hold);
+                }
             };
+            View.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.F8 && holding) {e.Handled=true;ReleaseF8();}};
+            Btn("Original").Content=Ui.Pick("恢复听写原文","Restore transcript");
+            Btn("Original").Click+=(s,e)=>{if(originalSpeech!=null)Input.Text=originalSpeech;};
             Input.TextChanged+=(s,e)=>{
+                originalSpeech=null;Visible(Btn("Original"),false);Visible(Btn("Sample"),true);Visible(Btn("Sample2"),target.Practice);
                 Visible(Text("Hint"),Input.Text.Length==0);
+                if(marked.Count>0 && !busy){marked.Clear();if(current.Picture!=null)Paint();}
                 if(!busy && !preparing && speech==null && (plan!=null || Steps.Children.Count!=0)) ResetPlan();
             };
             Input.KeyDown+=(s,e)=>{if(e.Key==Key.Enter && !busy && speech==null) {e.Handled=true;Preview();}};
@@ -127,6 +135,7 @@ namespace Jixiang
                 }
                 State();
             };
+            ConnectTools();
             Btn("Arm").Click+=(s,e)=>Arm();
             Btn("Locale").Content=Ui.English?"中文":"English";
             Btn("Locale").Click+=(s,e)=>SwitchLanguage();
@@ -147,7 +156,7 @@ namespace Jixiang
         }
         void Status(string s,bool error=false) {
             var b=Text("Status");
-            b.Text=s; b.ToolTip=s; b.Foreground=ColorOf(error?"#A8422C":"#475F64");
+            b.Text=s; b.ToolTip=s;Text("StripNext").Text=s;Text("StripNext").ToolTip=s; b.Foreground=ColorOf(error?"#A8422C":"#475F64");
         }
         void Error(Exception e) {
             Status(e is Notice ? e.Message : Ui.T("操作未完成，请检查窗口、权限或模型设置。"),true);
@@ -160,27 +169,33 @@ namespace Jixiang
             Input.IsReadOnly=!idle;
             TaskBox.IsEnabled=idle;
             List.IsEnabled=idle;
-            Live.IsEnabled=idle;
-            Btn("Talk").IsEnabled=!busy && !preparing;
-            Text("TalkLabel").Text=speech!=null?Ui.T("结束收音   F8"):preparing?Ui.T("准备中…"):Ui.T("说指令   F8");
-            Btn("Talk").Background=ColorOf(speech==null?"#086F63":"#A74534");
+            Live.IsEnabled=idle && profiles.Options.Engine==0 && !profiles.Options.Hold;
+            Btn("Talk").IsEnabled=(!busy && !preparing) || nativeCapture;
+            Text("TalkLabel").Text=nativeCapture || speech!=null?Ui.T("结束收音   F8"):preparing?Ui.T("准备中…"):Ui.T("说指令   F8");
+            if(profiles.Options.Engine!=0 && !preparing && speech==null && !nativeCapture)
+                Text("TalkLabel").Text=(profiles.Options.Engine==1?"SenseVoice":"Whisper")+"   F8";
+            if(profiles.Options.Hold && !preparing && !nativeCapture && speech==null)Text("TalkLabel").Text=Ui.Pick("按住 F8 说话","Hold F8 to talk");
+            Btn("Talk").Background=ColorOf(!nativeCapture && speech==null?"#086F63":"#A74534");
             Btn("Stop").IsEnabled=!idle||plan!=null;
-            Visible(Btn("Run"),plan!=null && index<plan.Count);
+            Visible(Btn("Run"),!guiding && plan!=null && index<plan.Count);
             Text("Mode").Text=profiles.Items.Count==0?Ui.T("本地指令"):Ui.T("模型已配置");
             Btn("Ask").Content=current.Picture==null?Ui.T("交给模型"):Ui.T("连同截图提问");
             Btn("Dictate").Content=recording!=null?Ui.Pick("结束录音","Finish audio"):profiles.Speech==null?Ui.T("自由听写"):Ui.Pick("模型听写","AI dictation");
-            Btn("Dictate").IsEnabled=idle || recording!=null;
+            Btn("Dictate").IsEnabled=idle || (recording!=null && (!nativeCapture || nativeDictate));
+            if(nativeCapture && !nativeDictate)Btn("Dictate").Content=Ui.Pick("听写","Dictate");
             Visible(Btn("Discard"),current.Picture!=null);
-            Visible(Live,target.Practice);
+            Visible(Live,target.Practice && profiles.Options.Engine==0 && !profiles.Options.Hold);
             Visible(Btn("Arm"),!target.Practice);
-            Btn("Arm").IsEnabled=idle && current.Picture==null && List.SelectedItems.Count>0 &&
+            Btn("Arm").IsEnabled=idle && !guiding && current.Picture==null && List.SelectedItems.Count>0 &&
                 List.SelectedItems.Count<=6 && List.SelectedItems.Cast<Item>().All(i=>i.Kind!="write");
             Btn("Sample").Content=target.Practice?Ui.T("试试两步指令"):Ui.T("选取首个控件");
-            Visible(Btn("Sample2"),target.Practice);
+            Visible(Btn("Sample2"),target.Practice && originalSpeech==null);
+            Btn("Original").IsEnabled=idle;
             Visible(Btn("Reset"),target.Practice);
             Visible(Find<Border>("Practice"),target.Practice);
             Visible(Find<Grid>("External"),!target.Practice);
-            foreach(var cb in checklist) cb.IsEnabled=idle;
+            foreach(var cb in checklist) cb.IsEnabled=idle && !guiding;
+            ToolbarState(idle);
         }
         void Cancel(string message) {
             if(running!=null) running.Cancel();
@@ -191,7 +206,7 @@ namespace Jixiang
             Status(message);
         }
         void ResetPlan() {
-            plan=null; index=0; Steps.Children.Clear();
+            needsReview=false;plan=null; index=0; Steps.Children.Clear();
             Visible(Find<StackPanel>("Empty"),true);
             Text("Progress").Text="";
             Text("PlanTitle").Text=Ui.T("操作预览");
@@ -210,7 +225,7 @@ namespace Jixiang
                 var step=plan[j];
                 var stack=new StackPanel();
                 stack.Children.Add(Note((j<index?"✓   ": (j+1)+"   ")+step.Title,j==index?"#075F56":"#516B6B"));
-                if (step.Verb=="write") stack.Children.Add(Note(step.Detail,"#3D5658",13));
+                if (step.Verb=="write" && j>=index) stack.Children.Add(Note(step.Detail,"#3D5658",13));
                 var row=new Border{Padding=new Thickness(10,3,5,3),CornerRadius=new CornerRadius(7),
                     Background=ColorOf(j==index?"#E8F5F1":"#FFFFFF"),Child=stack};
                 Steps.Children.Add(row); if(j==index)focus=row;
@@ -223,15 +238,18 @@ namespace Jixiang
             State();
         }
         void Present(List<Step> steps) {
+            if(guiding){Explain(steps);return;}
             plan=steps;index=0;DrawSteps();
+            if(mini){ToolbarState(true);return;}
             Status(target.Practice?Ui.T("只操作练习清单。"):Ui.T("请核对窗口和控件。填写将替换原内容，每次只执行一步。"));
         }
         void Preview() {
             ResetPlan();
             try {
                 if(target.Practice) current=PracticeFrame();
-                Present(Commands.Parse(current,Input.Text));
-            } catch(Exception ex) {Error(ex);}
+                if(!target.Practice && current.Area.Width>0 && !Desktop.InPlace(target,current)){ExpireFrame();return;}
+                if(!TrySpecial(Input.Text))Present(Commands.Parse(current,Input.Text));
+            } catch(Ambiguous ex) {ShowChoices(ex);} catch(Exception ex) {Error(ex);}
         }
         void Sample(bool add) {
             if(!target.Practice) { if(current.Items.Count!=0) Suggest(current.Items[0]);return;}
@@ -294,6 +312,7 @@ namespace Jixiang
         }
         void PracticeStep(Step step) {
             var i=PracticeFrame().Resolve(step);
+            if(guiding)throw new Notice(Ui.Pick("指引模式仅供查看。","Guide mode is read-only."));
             if(i.Key=="add") {AddTask(TaskBox.Text);TaskBox.Clear();}
             else if(i.Key=="new") {
                 if(step.Value.Length>48)throw new Notice(Ui.T("待办最多 48 个字符。"));
@@ -304,6 +323,7 @@ namespace Jixiang
 
         void SwitchLanguage() {
             if(busy || preparing || speech!=null)return;
+            if(mini)Compact(false);
             var typed=Input.Text;
             bool example=typed==Ui.T("在新待办输入 整理书架，然后点击 添加") ||
                 typed==ChecklistCommand();
@@ -340,19 +360,19 @@ namespace Jixiang
             try {
                 Picker.Items.Clear();Picker.Items.Add(local);
                 if (!target.Practice) Picker.Items.Add(target);
-                foreach(var t in Desktop.List()) if(t.Window!=target.Window) Picker.Items.Add(t);
+                foreach(var t in Desktop.List()) if(t.Window!=target.Window && !profiles.Options.Excludes(t.App)) Picker.Items.Add(t);
                 Picker.SelectedItem=target;
             } finally {changing=false;}
         }
         void Change(Target t) {
             Cancel(Ui.T("已切换窗口。"));
-            target=t;Picker.ToolTip=t.Display;Input.Clear();
+            inverse=null;receipts.Clear();marked.Clear();target=t;Picker.ToolTip=t.Display;Input.Clear();
             current=new Frame();List.ItemsSource=null;
             if (t.Practice) {current=PracticeFrame();Sample(false);}
             Read(false);
         }
         void Discard() {
-            current.Picture=null;
+            marked.Clear();current.Picture=null;
             if(!target.Practice) Text("Details").Text=current.Items.Count+Ui.T(" 个控件")+(current.Partial?Ui.T(" · 部分读取"):"")+Ui.T(" · 不含截图");
             Find<Canvas>("ImageCanvas").Children.Clear();Photo(false);State();
         }
@@ -371,17 +391,29 @@ namespace Jixiang
             canvas.Children.Add(new Image{Source=bmp,Width=current.Width,Height=current.Height,Stretch=Stretch.Fill});
             double font=Math.Max(12,Math.Max(current.Width,current.Height)/46.0);
             foreach(var i in current.Items) {
+                if(marked.Contains(i.Id)) {
+                    var edge=new Border{Width=i.Bounds.Width,Height=i.Bounds.Height,BorderBrush=ColorOf("#DF8300"),BorderThickness=new Thickness(Math.Max(3,font/5)),Background=ColorOf("#30FFA400"),CornerRadius=new CornerRadius(4)};
+                    Canvas.SetLeft(edge,i.Bounds.X);Canvas.SetTop(edge,i.Bounds.Y);canvas.Children.Add(edge);
+                }
                 var n=Note(i.Id.ToString(),"#FFFFFF",font);
                 n.Margin=new Thickness(4,1,4,1);
-                var badge=new Border{CornerRadius=new CornerRadius(5),Background=ColorOf("#09695F"),Child=n,ToolTip=i.Label};
+                var badge=new Border{CornerRadius=new CornerRadius(5),Background=ColorOf(marked.Contains(i.Id)?"#A85400":"#09695F"),Child=n,ToolTip=i.Label};
                 Canvas.SetLeft(badge,Math.Max(0,Math.Min(i.Bounds.X,current.Width-font*2.5)));
                 Canvas.SetTop(badge,Math.Max(0,Math.Min(i.Bounds.Y,current.Height-font*1.6)));
+                badge.Cursor=Cursors.Hand;
+                badge.MouseLeftButtonUp+=(s,e)=>{
+                    if(busy||speech!=null||preparing||!current.Items.Contains(i))return;
+                    if(!Desktop.InPlace(target,current)){ExpireFrame();return;}
+                    if(guiding){Locate(i);return;}
+                    Suggest(i);Mark(new[]{i});
+                };
                 canvas.Children.Add(badge);
             }
             Photo(true);
         }
         void SetFrame(Frame f) {
-            current=f;List.ItemsSource=f.Items;
+            marked.Clear();current=f;List.ItemsSource=f.Items;
+            if(f.Picture==null)Find<Canvas>("ImageCanvas").Children.Clear();
             if(f.Picture!=null) Paint();else Photo(false);
             Text("Details").Text=f.Items.Count+Ui.T(" 个控件")+(f.Partial?Ui.T(" · 部分读取"):"")+(f.Picture==null?Ui.T(" · 不含截图"):Ui.T(" · 含截图"));
             State();
@@ -396,7 +428,9 @@ namespace Jixiang
         }
         // A hung provider must not block the UI. Late work cannot update or execute a plan.
         static async Task<T> Limited<T>(Func<T> fn,CancellationTokenSource source) {
-            var job=Task.Run(fn,source.Token);
+            if(!workers.Wait(0))throw new Notice(Ui.Pick("仍在等待窗口响应，请稍后再试。","A window is still busy. Try later."));
+            var token=source.Token;
+            var job=Task.Run(()=>{try{token.ThrowIfCancellationRequested();return fn();}finally{workers.Release();}});
             var delay=Task.Delay(9500,source.Token);
             if(await Task.WhenAny(job,delay)==job) return await job;
             Observe(job);
@@ -425,53 +459,45 @@ namespace Jixiang
             } catch(OperationCanceledException) {} catch(Exception ex) { Error(ex); }
             finally {Finish();}
         }
-        // Check state changes without redispatching. Some UIA providers return before updating.
-        static async Task<Frame> After(Target t,Step step,CancellationTokenSource source,CancellationToken token) {
-            var clock=Stopwatch.StartNew();
-            do {
-                await Task.Delay(200,token);
-                var frame=await Limited(()=>Desktop.Read(t,false,token),source);
-                token.ThrowIfCancellationRequested();
-                if(step.Verb!="check" && step.Verb!="uncheck")return frame;
-                var item=frame.Items.SingleOrDefault(i=>i.Identity==step.Identity);
-                if(item!=null && item.Checked==(step.Verb=="check"))return frame;
-            } while(clock.ElapsedMilliseconds<1500);
-            throw new Notice(Ui.T("无法验证勾选结果，请检查窗口。未自动重试。"));
-        }
         async void Execute() {
-            if (plan==null || busy || index>=plan.Count) return;
+            if(plan==null || busy || index>=plan.Count || speech!=null || preparing || guiding)return;
+            if(needsReview){Recheck();return;}
+            if(!target.Practice && !Desktop.InPlace(target,current)){ExpireFrame();return;}
             var t=target;var token=Begin();var pending=plan;
             string first=Input.Text;
+            inverse=null;
             try {
-                int end=t.Practice?pending.Count:index+1;
                 Discard();
-                while(index<end) {
-                    token.ThrowIfCancellationRequested();
-                    if (plan!=pending || Input.Text!=first) throw new Notice(Ui.T("指令已变化，请重新预览。"));
-                    var action=pending[index];
-                    Status(Ui.T("正在执行第 ")+(index+1)+Ui.T(" 步…"));
-                    if(t.Practice) {PracticeStep(action);await Task.Delay(150,token);}
-                    else {
-                        await Limited(()=>{Desktop.Execute(t,action,token);return true;},running);
+                if(t.Practice) {
+                    while(index<pending.Count) {
                         token.ThrowIfCancellationRequested();
+                        if(plan!=pending || Input.Text!=first)throw new Notice(Ui.T("指令已变化，请重新预览。"));
+                        var step=pending[index++];
+                        PracticeStep(step);
+                        Record(step,new Outcome{State=ResultKind.Verified,Frame=current},pending.Count==1);
+                        await Task.Delay(150,token);
                     }
-                    index++;
+                    DrawSteps();
+                    Status(Ui.Pick("练习清单已更新。","Practice list updated."));
+                    return;
                 }
-                if(!t.Practice) {
-                    SetFrame(new Frame());
-                    var frame=await After(t,pending[index-1],running,token);
-                    token.ThrowIfCancellationRequested();
-                    SetFrame(frame);
-                    if(index<pending.Count) frame.Resolve(pending[index]);
+                var action=pending[index];
+                Status(Ui.T("正在执行第 ")+(index+1)+Ui.T(" 步…"));
+                var result=await ApplyExternal(t,action,running);
+                if(closed || t!=target)return;
+                SetFrame(result.Frame??new Frame());
+                Record(action,result,pending.Count==1);
+                if(result.State!=ResultKind.Verified) {
+                    Report(action,result,token.IsCancellationRequested?null:pending.Skip(index+1).ToList());
+                    return;
                 }
+                if(token.IsCancellationRequested || plan!=pending)return;
+                index++;
+                if(index<pending.Count)current.Resolve(pending[index]);
                 DrawSteps();
-                Status(t.Practice?(Ui.English?"List updated. Actions completed · "+index:"已完成 "+index+" 步，清单已更新。"):
-                    plan==null?Ui.T("操作已发出，已重新读取窗口。请核对实际结果。"):Ui.T("上一步已发出，请核对下一项。"));
-            } catch(OperationCanceledException) {} catch(Exception ex) {
-                int n=index;ResetPlan();
-                if(!t.Practice) {SetFrame(new Frame());Status(Ui.T("在第 ")+Math.Min(n+1,pending.Count)+Ui.T(" 步附近停止，请核对结果。")+(ex is Notice?ex.Message:""),true);}
-                else Error(ex);
-            } finally {Finish();}
+                Status(result.Receipt(action)+(plan==null?"":Ui.Pick(" · 请核对下一步。"," · Review the next step.")));
+            } catch(OperationCanceledException) {} catch(Exception ex) {ResetPlan();Error(ex);}
+            finally {Finish();}
         }
     }
 }

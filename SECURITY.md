@@ -2,6 +2,14 @@
 
 The desktop program runs as the current user. It does not install a service, request elevation, bind a listening port, register a global input hook, launch a shell or retry actions automatically. The build and test programs are separate. Tests start another copy of the test fixture and a temporary loopback HTTP server.
 
+## Version 0.7.0
+
+- Read-only guidance blocks execution. A capture stays attached in guide mode until cleared, refreshed or dismissed. Sending it requires a separate decision. Excluding a process filters the list after eligible window titles have been enumerated.
+- Every planning, vision or speech probe uses a separate synthetic example with your selected model and authentication. Approval can result in a paid request. A catalog entry or a passed sample cannot predict every future response.
+- The current target has an in-memory history of up to 24 control numbers, actions, states and durations. Unknown outcomes require human review. An undo preview checks observable state again. Another process can still change it between checks.
+- Encrypted storage also covers routine names, hashes of application and control labels, expected actions and relative order, glossary entries, preferences and exclusions. Hashes can be guessed. Do not use secrets as labels. Stored routines have no handles, field values, recordings, images or past permissions.
+- Optional native speech needs explicit selection. The app reads the known pack beside the executable, checks fixed SHA-256 values and loads absolute DLL paths with system dependency lookup. Install only in a private location. Third-party code runs with your permissions. Keep the Windows option if you do not trust it. Local recognition failures never start a network request.
+
 ## Trust boundaries
 
 - Opening the selector enumerates eligible local window titles. Selecting one reads its accessible controls. UI Automation providers supply their own names and states. They can be incomplete, stale or misleading. The application may change its own focus or data in response to any action.
@@ -19,6 +27,16 @@ The desktop program runs as the current user. It does not install a service, req
 If you find a safety issue, stop using the affected path. Use private vulnerability reporting on the repository if available. Otherwise open a minimal issue requesting a private contact channel. Never attach keys, account details, real task contents, raw logs or unredacted screenshots.
 
 ## 中文
+
+只读指引禁止执行。指引期间截图保留至清除、刷新或退出，发送仍需单独确认。应用排除列表在枚举可用窗口标题后过滤。
+
+规划、看图、转写自检分别使用虚构控件、临时图卡或合成音频。每次确认会使用所选模型和认证信息，可能收费。服务声明和单次样例结果均不能保证后续表现。
+
+当前窗口最多在内存中保留 24 条编号、动作、状态和耗时。结果不明时请人工核对。还原预览会再次检查状态，检查与执行之间仍可能发生外部变化。
+
+加密保存还包括流程名、应用及控件标签的摘要、预期操作、相对顺序、词表、偏好和排除项。摘要可能被猜出，请勿使用敏感名称。流程不含句柄、字段值、截图、录音和旧授权。
+
+可选离线识别需手动选择。程序只读取同目录的指定文件，按固定 SHA-256 校验，再从绝对路径加载动态库并限制系统依赖查找。第三方代码拥有当前用户权限，请在私有目录安装。不信任时请保留 Windows 选项。本地识别失败不会触发网络请求。
 
 程序按当前用户权限运行，不申请管理员权限，不常驻监听，不安装服务，不接管全局键鼠。构建与测试工具独立，测试会启动专用窗口和临时回环模拟服务。
 

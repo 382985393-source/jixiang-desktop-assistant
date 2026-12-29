@@ -116,7 +116,7 @@ namespace Jixiang
                 }
             }
         }
-        public static List<string> ReadCatalog(Service service,string json,out string cursor) {
+        public static List<string> ReadCatalog(Service service,string json,out string cursor,Dictionary<string,string> claims=null) {
             try {
                 var root=(Map)new JavaScriptSerializer{MaxJsonLength=2097152,RecursionLimit=20}.DeserializeObject(json);
                 if(root.ContainsKey("error") && root["error"]!=null)throw new FormatException();
@@ -131,7 +131,16 @@ namespace Jixiang
                     if(gem && id!=null && id.StartsWith("models/"))id=id.Substring(7);
                     if(gem && row.ContainsKey("supportedGenerationMethods") &&
                        !((object[])row["supportedGenerationMethods"]).Contains("generateContent"))continue;
-                    if(Service.ValidId(id) && !service.EchoesKey(id) && !Regex.IsMatch(id,@"(?i)^(sk-|ghp_|github_pat_|AIza)|@|(?:\d{1,3}\.){3}\d{1,3}"))ids.Add(id);
+                    if(Service.ValidId(id) && !service.EchoesKey(id) && !Regex.IsMatch(id,@"(?i)^(sk-|ghp_|github_pat_|AIza)|@|(?:\d{1,3}\.){3}\d{1,3}")) {
+                        ids.Add(id);
+                        if(claims!=null && row.TryGetValue("capabilities",out field)) {
+                            var flags=field as Map;var tags=field as object[];
+                            object v;
+                            if(tags!=null && tags.Contains("vision"))claims[id]=Ui.Pick("支持图像","vision");
+                            else if(flags!=null && flags.TryGetValue("vision",out v) && v is bool)
+                                claims[id]=(bool)v?Ui.Pick("支持图像","vision"):Ui.Pick("不支持图像","no vision");
+                        }
+                    }
                 }
                 cursor=null;
                 if(gem && root.ContainsKey("nextPageToken"))cursor=root["nextPageToken"] as string;
@@ -141,7 +150,7 @@ namespace Jixiang
                 return ids;
             } catch(Exception) {throw new Notice(Ui.Pick("模型列表格式不匹配，请核对协议或手填模型。","Unexpected model list. Check the protocol or type an ID."));}
         }
-        public static async Task<string[]> Models(Service service,CancellationToken token) {
+        public static async Task<string[]> Models(Service service,CancellationToken token,Dictionary<string,string> claims=null) {
             var ids=new HashSet<string>(StringComparer.Ordinal);
             string cursor=null;
             var seen=new HashSet<string>();
@@ -150,7 +159,7 @@ namespace Jixiang
                 if(!String.IsNullOrEmpty(cursor))url=new Uri(url.AbsoluteUri+
                     (service.Mode==Protocol.Gemini?"?pageToken=":"?after_id=")+Uri.EscapeDataString(cursor));
                 string raw=await Send(service,url,null,token,12000,2097152).ConfigureAwait(false);
-                ids.UnionWith(ReadCatalog(service,raw,out cursor));
+                ids.UnionWith(ReadCatalog(service,raw,out cursor,claims));
                 if(String.IsNullOrEmpty(cursor)||!seen.Add(cursor)||ids.Count>=1500)break;
             }
             return ids.OrderBy(v=>v,StringComparer.OrdinalIgnoreCase).Take(1500).ToArray();

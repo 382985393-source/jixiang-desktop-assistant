@@ -78,12 +78,12 @@ namespace Jixiang
                     Visible(Find<StackPanel>("Empty"),false);Status(Ui.T("已收到回答。没有执行操作。"));
                 } else Present(result.Steps);
             } catch(OperationCanceledException) {} catch(Exception ex) {Error(ex);}
-            finally {Discard();Finish();}
+            finally {if(!guiding || closed)Discard();Finish();}
         }
         readonly DispatcherTimer timer=new DispatcherTimer();
         int session;
         void EndSpeech() {
-            ++session;preparing=false;timer.Stop();timer.Tick-=TimedOut;
+            ++session;holding=false;heldFinal=null;preparing=false;timer.Stop();timer.Tick-=TimedOut;
             var old=speech;speech=null;
             if(old!=null) {
                 try {old.RecognizeAsyncCancel();} catch (InvalidOperationException) {}
@@ -112,7 +112,7 @@ namespace Jixiang
         }
         void Arm() {
             var item=List.SelectedItem as Item;
-            if (target.Practice || busy || speech!=null || preparing || item==null ||
+            if (guiding || target.Practice || busy || speech!=null || preparing || item==null ||
                 item.Kind=="write" || current.Picture!=null) return;
             try {
                 var selected=List.SelectedItems.Cast<Item>().ToList();
@@ -121,49 +121,66 @@ namespace Jixiang
                 if(steps.Count!=selected.Count || steps.Any(s=>!selected.Any(i=>i.Identity==s.Identity)))
                     throw new Notice(Ui.T("请选择控件并保留所选项的指令。"));
                 Commands.CheckPlan(steps);
-                string prompt=target.Display+"\n\n"+String.Join("\n",steps.Select(s=>s.Title))+
+                string prompt="Windows · "+target.Display+"\n\n"+String.Join("\n",steps.Select(s=>s.Title))+
                     Ui.T("\n\n接下来 30 秒内，每说一项立即执行一次，每项限一次。请核对实际后果，旁人说话也可能触发。按 Esc 停止。");
                 if(ReviewVoice(prompt).ShowDialog()==true)
+                {
+                    if(!Desktop.InPlace(target,current)){ExpireFrame();return;}
                     Listen(false,new VoicePass(target,current,steps));
+                }
             } catch(Exception ex) {Error(ex);}
         }
-        async void Listen(bool dictate,VoicePass permit=null) {
+        async void Listen(bool dictate,VoicePass permit=null,bool hold=false) {
+            if(nativeCapture){FinishNative();return;}
             if(speech!=null || preparing) {EndSpeech();Status(Ui.T("已停止收音。"));return;}
             if(busy || !View.IsActive) return;
             ResetPlan();
             if(target.Practice) current=PracticeFrame();
             if(!dictate && current.Items.Count==0) {Status(Ui.T("没有可用控件，可改用自由听写。"));return;}
-            bool live=permit!=null || (target.Practice && !dictate && Live.IsChecked==true);
+            if(permit==null && profiles.Options.Engine>0){StartNative(dictate,hold);return;}
+            holding=hold;heldFinal=null;
+            bool live=!hold && !guiding && (permit!=null || (!profiles.Options.Hold && target.Practice && !dictate && Live.IsChecked==true));
             int id=++session;
             var frame=current;
             preparing=true;State();Status(Ui.T("正在准备本机语音识别…"));
             try {
-                var engine=await Task.Run(()=>Voice.Create(frame,dictate));
+                var engine=await Task.Run(()=>Voice.Create(frame,dictate,profiles.Options));
                 if (closed || session!=id || !View.IsActive) {
                     engine.Dispose();if(id==session) EndSpeech();return;
                 }
                 speech=engine;preparing=false;
-                engine.SpeechHypothesized+=(s,e)=>OnUI(id,()=>Status(Ui.T("正在听  ·  ")+e.Result.Text));
-                engine.SpeechRecognitionRejected+=(s,e)=>OnUI(id,()=>Status(Ui.T("没有听清，请再说一次。")));
+                engine.SpeechHypothesized+=(s,e)=>OnUI(id,()=>{if(hold)heldFinal=null;Status(Ui.T("正在听  ·  ")+e.Result.Text);});
+                engine.SpeechRecognitionRejected+=(s,e)=>OnUI(id,()=>{if(hold)heldFinal=null;Status(Ui.T("没有听清，请再说一次。"));});
                 engine.SpeechRecognized+=(s,e)=>{
                     string text=e.Result.Text;float score=e.Result.Confidence;
-                    OnUI(id,()=>Accepted(text,score,dictate,live,permit));
+                    OnUI(id,()=>{
+                        if(!hold || Voice.StopWord(text))Accepted(text,score,dictate,live,permit);
+                        else {heldFinal=text;heldScore=score;Status(Ui.Pick("松开预览 · ","Release to preview · ")+text);}
+                    });
                 };
-                engine.RecognizeCompleted+=(s,e)=>OnUI(id,()=>{EndSpeech();Status(Ui.T("收音结束，未执行操作。"));});
+                engine.RecognizeCompleted+=(s,e)=>OnUI(id,()=>{
+                    if(hold && !holding && heldFinal!=null){Accepted(heldFinal,heldScore,false,false);return;}
+                    EndSpeech();Status(Ui.T("收音结束，未执行操作。"));
+                });
                 engine.SetInputToDefaultAudioDevice();
                 timer.Interval=TimeSpan.FromSeconds(live?30:15);
                 timer.Tick+=TimedOut;timer.Start();
-                engine.RecognizeAsync(live?RecognizeMode.Multiple:RecognizeMode.Single);
+                engine.RecognizeAsync((live||hold)?RecognizeMode.Multiple:RecognizeMode.Single);
                 State();
-                Status(permit!=null?Ui.T("正在收音 · 已授权 ")+permit.Count+Ui.T(" 项，每项限一次，最长 30 秒。"):live?Ui.T("正在收音 · 练习勾选会立即生效，30 秒后停止。"):Ui.T("正在收音 · 说完自动停止，最长 15 秒。"));
+                Status(hold?Ui.Pick("按住说话，松开预览。","Speak now. Release to preview."):permit!=null?Ui.T("正在收音 · 已授权 ")+permit.Count+Ui.T(" 项，每项限一次，最长 30 秒。"):live?Ui.T("正在收音 · 练习勾选会立即生效，30 秒后停止。"):Ui.T("正在收音 · 说完自动停止，最长 15 秒。"));
             } catch(Exception ex) {
                 if(session!=id)return;
                 EndSpeech();
+                if(ex is Notice && permit==null && LocalSpeech.Present(1)) {
+                    Status(Ui.Pick("Windows 语音不可用，可在语音与设备选择 SenseVoice。","Windows speech unavailable. Choose SenseVoice in Speech & devices."),true);return;
+                }
                 Status(ex is Notice?ex.Message:Ui.T("语音不可用，请检查麦克风权限和 Windows 语音包。"),true);
             }
         }
         async void DispatchVoice(VoicePass permit,string phrase,float score) {
+            if(guiding)return;
             Step step;
+            if(!Desktop.InPlace(target,current)){ExpireFrame();return;}
             try {step=permit.Use(target,phrase,score);}
             catch(Exception e) {Error(e);return;}
             var token=Begin();
@@ -174,11 +191,15 @@ namespace Jixiang
                 if(left.TotalMilliseconds<=0) throw new Notice(Ui.T("本次授权已过期。"));
                 running.CancelAfter(left);
                 Status(Ui.T("正在执行 · ")+step.Title);
-                await Limited(()=>{Desktop.Execute(permit.Window,step,token);return true;},running);
-                var frame=await After(permit.Window,step,running,token);
-                token.ThrowIfCancellationRequested();
-                if(session!=id)return;
-                SetFrame(frame);
+                var outcome=await ApplyExternal(permit.Window,step,running);
+                if(closed || target!=permit.Window)return;
+                Record(step,outcome,false);
+                SetFrame(outcome.Frame??new Frame());
+                if(outcome.State!=ResultKind.Verified) {
+                    EndSpeech();Report(step,outcome,null);return;
+                }
+                if(session!=id || token.IsCancellationRequested)return;
+                var frame=outcome.Frame;
                 plan=new System.Collections.Generic.List<Step>{step};index=1;DrawSteps();
                 if(permit.Count==0) {EndSpeech();Status(Ui.T("本次语音授权已用完，麦克风已关闭。"));}
                 else if(!permit.StillMatches(frame)) {EndSpeech();Status(Ui.T("剩余控件已变化，本次语音授权已结束。"));}
@@ -190,26 +211,34 @@ namespace Jixiang
             } finally {Finish();}
         }
         internal void Accepted(string phrase,float confidence,bool dictate,bool live,VoicePass permit=null) {
-            if(Voice.StopWord(phrase)) {Cancel(Ui.T("已停止收音。"));return;}
+            if(!dictate && Voice.StopWord(phrase)) {Cancel(Ui.T("已停止收音。"));return;}
+            if(!dictate && SpeechCorrection.IsUncertain(phrase)) {
+                Cancel(Ui.Pick("检测到否定或改口，请重新说完整口令。","Correction or negation detected. Repeat the complete command."));
+                return;
+            }
             if(permit!=null) {
                 if(!busy) DispatchVoice(permit,phrase,confidence);
                 else Status(Ui.T("正在执行上一步，请稍后再说。"));
                 return;
             }
             if(!live) EndSpeech();
+            if(dictate){PutDictation(phrase);return;}
             Input.Text=phrase;
-            if(dictate || confidence<0.62f) {Status(Ui.T("已转成文字，请核对后预览。"));return;}
+            if(confidence<0.62f) {Status(Ui.T("已转成文字，请核对后预览。"));return;}
             try {
+                if(live && (phrase.StartsWith("流程")||phrase.StartsWith("routine ",StringComparison.OrdinalIgnoreCase)))EndSpeech();
+                if(TrySpecial(phrase))return;
                 var result=Commands.Parse(current,phrase);
-                if(live && target.Practice && confidence>=0.80f && result.Count==1 &&
+                if(!guiding && live && target.Practice && confidence>=0.80f && result.Count==1 &&
                    (result[0].Verb=="check"||result[0].Verb=="uncheck")) {
                     PracticeStep(result[0]);
+                    Record(result[0],new Outcome{State=ResultKind.Verified,Frame=current},true);
                     plan=result;index=1;DrawSteps();Status(Ui.T("已")+result[0].Title+Ui.T("，可以继续说。"));
                 } else {
                     if(live) EndSpeech();
                     Present(result);
                 }
-            } catch(Exception ex) {Error(ex);}
+            } catch(Ambiguous ex) {if(live)EndSpeech();ShowChoices(ex);} catch(Exception ex) {Error(ex);}
         }
     }
 }

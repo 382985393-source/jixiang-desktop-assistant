@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 namespace Jixiang
 {
-    sealed class ModelWindow
+    sealed partial class ModelWindow
     {
         internal readonly Window View=Shell.Load("Settings.xml");
         internal readonly Profiles Book;
@@ -43,6 +43,7 @@ namespace Jixiang
             address=Get<TextBox>("Endpoint"); password=Get<PasswordBox>("Key");
             mode=Box("Protocol");model=Box("Model");
             remember=Get<CheckBox>("Remember"); remember.IsChecked=Book.Remember;
+            ConnectDiagnostics();
             foreach(Protocol p in Enum.GetValues(typeof(Protocol)))mode.Items.Add(Label(p));
             profiles.SelectionChanged+=(s,e)=>{
                 if(updating)return;
@@ -73,10 +74,11 @@ namespace Jixiang
             password.PasswordChanged+=(s,e)=>{
                 if(updating)return;
                 string id=model.Text;model.ItemsSource=null;model.Text=id;
+                advertised=null;ClearTests();
                 Info("");
             };
             model.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((s,e)=>{
-                if(!updating && pending==null)Info("");
+                if(!updating && pending==null){Info("");ClearTests();}
             }));
             foreach(var role in new[]{"Planning","Vision","Speech"}) {
                 var b=Box(role);
@@ -86,6 +88,7 @@ namespace Jixiang
                     if(b==Box("Planning"))Book.Planning=id;
                     if(b==Box("Vision"))Book.Vision=id;
                     if(b==Box("Speech"))Book.Speech=id;
+                    ClearTests();
                 };
             }
             Btn("New").Click+=(s,e)=>Add();
@@ -97,7 +100,7 @@ namespace Jixiang
             Btn("Fetch").Click+=(s,e)=>Discover(true);
             Btn("Probe").Click+=(s,e)=>Discover(false);
             Btn("Save").Click+=(s,e)=>Save();
-            remember.Unchecked+=(s,e)=>Info(Ui.Pick("应用后将清除已保存的配置，仅本次有效。","Apply to clear saved profiles and use session settings."));
+            remember.Unchecked+=(s,e)=>Info(Ui.Pick("应用后将清除已保存的设置、流程和密钥。","Apply to clear saved settings, routines and keys."));
             remember.Checked+=(s,e)=>Info(Ui.Pick("应用后仅当前 Windows 账户可读取。","After applying, only this Windows account can read the file."));
             View.Closed+=(s,e)=>{closed=true;if(pending!=null)pending.Cancel();updating=true;password.Clear();};
             if(Book.Items.Count==0)Add();else Reload(Book.Items.First());
@@ -161,6 +164,7 @@ namespace Jixiang
             note.Text=value==""?Ui.Pick("请填写有效地址。","Enter a valid URL."):Ui.Pick("模型列表  ","Catalog  ")+value;
             note.ToolTip=note.Text;
             Btn("Probe").IsEnabled=Btn("Fetch").IsEnabled=value!="";
+            advertised=null;ClearTests();
             Info("");
         }
         void Info(string message,bool error=false) {
@@ -178,11 +182,12 @@ namespace Jixiang
                 var dest=new Service(editing.Endpoint,"",editing.Key,editing.Mode,true);
                 enabled.IsEnabled=remember.IsEnabled=Btn("Save").IsEnabled=false;
                 Info(Ui.Pick("正在请求模型列表…","Reading the model catalog…"));
-                var list=await Transport.Models(dest,cts.Token);
+                var claims=new Dictionary<string,string>(StringComparer.Ordinal);
+                var list=await Transport.Models(dest,cts.Token,claims);
                 if(closed)return;
                 cts.Token.ThrowIfCancellationRequested();
                 string selected=model.Text;
-                model.ItemsSource=list;model.Text=selected;
+                model.ItemsSource=list;model.Text=selected;advertised=claims;RefreshTests();
                 bool match=list.Contains(selected);
                 string status=Ui.English?"Catalog reachable · "+list.Length+" IDs. ":"模型列表可访问 · "+list.Length+" 项。";
                 if(selected.Length>0)status+=match?Ui.Pick("已找到所选模型。","Selected ID found. "):Ui.Pick("返回列表内未找到所选模型。","Selected ID not listed. ");
@@ -207,7 +212,7 @@ namespace Jixiang
                     try {p.Resolve();}
                     catch(Notice) {Reload(p);throw;}
                 }
-                Book.Remember=remember.IsChecked==true && Book.Items.Count>0;
+                Book.Remember=remember.IsChecked==true;
                 vault.Apply(Book);View.DialogResult=true;
             } catch(Exception e){Info(e is Notice?e.Message:Ui.T("请检查模型设置。"),true);}
         }

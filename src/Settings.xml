@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="模型设置"
- Width="888" Height="710" MinWidth="780" MinHeight="540" WindowStartupLocation="CenterOwner"
+ Width="888" Height="801" MinWidth="780" MinHeight="540" WindowStartupLocation="CenterOwner"
  ShowInTaskbar="False" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Background="#F4F7F7" Foreground="#183A40">
  <Window.Resources>
   <Style TargetType="TextBox">
@@ -46,7 +46,7 @@
   <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,10,0,0">
    <Button x:Name="Save" Content="应用" Width="101" DockPanel.Dock="Right" Background="#087263" Foreground="White" BorderBrush="#087263"/>
    <Button x:Name="Cancel" Content="取消" Width="86" DockPanel.Dock="Right" Margin="0,0,9,0" IsCancel="True"/>
-   <CheckBox x:Name="Remember" Content="在本机加密保存配置和密钥" VerticalAlignment="Center" VerticalContentAlignment="Center"
+   <CheckBox x:Name="Remember" Content="在本机加密保存全部设置、流程和密钥" VerticalAlignment="Center" VerticalContentAlignment="Center"
      ToolTip="仅当前 Windows 账户可读取。取消勾选并应用将清除已保存的配置。"/>
   </DockPanel>
   <TextBlock x:Name="Warning" DockPanel.Dock="Bottom" FontSize="13" TextWrapping="Wrap" Foreground="#395E59" Margin="2,9,2,0" MinHeight="22"/>
@@ -101,6 +101,17 @@
       </StackPanel>
      </Border>
     </Grid>
+    <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="17,10">
+     <StackPanel>
+      <DockPanel LastChildFill="False">
+       <TextBlock Text="当前模型自检 · 可能收费" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="14"/>
+       <Button x:Name="CheckAudio" DockPanel.Dock="Right" Height="31" Margin="8,0,0,0"/>
+       <Button x:Name="CheckVision" DockPanel.Dock="Right" Height="31" Margin="8,0,0,0"/>
+       <Button x:Name="CheckPlan" DockPanel.Dock="Right" Height="31"/>
+      </DockPanel>
+      <TextBlock x:Name="TestState" TextWrapping="Wrap" Foreground="#446960" FontSize="13" Margin="0,6,0,0"/>
+     </StackPanel>
+    </Border>
     <Border Style="{StaticResource Card}" Margin="0,13,0,0">
      <StackPanel>
       <TextBlock Text="用途" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,7"/>
