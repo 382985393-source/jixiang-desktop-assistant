@@ -14,36 +14,11 @@ namespace Jixiang
     sealed partial class Shell
     {
         void Configure() {
-            var w=Load("Settings.xml");w.Owner=View;
-            var mode=(ComboBox)w.FindName("Protocol");
-            var address=(TextBox)w.FindName("Endpoint");
-            var key=(PasswordBox)w.FindName("Key");
-            var model=(TextBox)w.FindName("Model");
-            var warning=(TextBlock)w.FindName("Warning");
-            const string localAddress="http://127.0.0.1:11434/api/chat";
-            const string compatible="http://127.0.0.1:1234/v1/chat/completions";
-            mode.SelectedIndex=service==null || service.Native?0:1;
-            address.Text=service==null?localAddress:service.Address.AbsoluteUri;
-            if(service!=null) {model.Text=service.Model;key.Password=service.Key;}
-            address.TextChanged+=(s,e)=>key.Clear();
-            mode.SelectionChanged+=(s,e)=>{
-                address.Text=mode.SelectedIndex==0?localAddress:compatible;
-                key.Clear();model.Clear();
-            };
-            ((Button)w.FindName("Save")).Click+=(s,e)=>{
-                try {
-                    var next=new Service(address.Text.Trim(),model.Text.Trim(),key.Password,mode.SelectedIndex==0);
-                    if(next.Native && next.Address.Host!="127.0.0.1" && next.Address.Host!="[::1]")
-                        throw new Notice(Ui.T("原生协议只允许本机地址。"));
-                    service=next;w.DialogResult=true;
-                }catch(Exception ex) {warning.Text=ex is Notice?ex.Message:Ui.T("请检查模型设置。");}
-            };
-            ((Button)w.FindName("Forget")).Click+=(s,e)=>{service=null;w.DialogResult=true;};
-            if(w.ShowDialog()==true) {
-                ResetPlan();
-                Status(service==null?Ui.T("已清除模型设置。"):Ui.T("已应用本次设置，尚未连接。"));
-            }
-            key.Clear();
+            var win=new ModelWindow(View,profiles,vault);
+            if(win.View.ShowDialog()!=true)return;
+            profiles=win.Book;ResetPlan();
+            Status(profiles.Remember?Ui.Pick("配置已加密保存。","Settings saved with Windows encryption."):
+                Ui.Pick("已应用，仅本次运行有效。","Applied for this session."));
         }
         internal Window ReviewRequest(Service config,Frame f,string request) {
             var w=new Window{Owner=View,Title=Ui.T("核对本次发送"),Width=552,Height=Math.Min(624,SystemParameters.WorkArea.Height-24),
@@ -78,13 +53,19 @@ namespace Jixiang
             return w;
         }
         async void Ask() {
-            if (service==null) {Configure();return;}
+            var config=profiles.Router(current.Picture!=null);
+            if(config==null) {
+                Configure();
+                if(profiles.Router(current.Picture!=null)==null)Status(current.Picture==null?
+                    Ui.Pick("请分配操作规划模型。","Assign a planning model."):
+                    Ui.Pick("请分配视觉模型，或清除截图。","Assign a vision model or clear the image."),true);
+                return;
+            }
             string request=Input.Text.Trim();
             if(request.Length==0) {Status(Ui.T("请先输入任务或问题。"),true);return;}
             if (target.Practice) current=PracticeFrame();
             if (current.Picture==null && current.Items.Count==0) {Status(Ui.T("请先读取窗口或截图。"),true);return;}
             var f=current;
-            var config=service;
             if (ReviewRequest(config,f,request).ShowDialog()!=true) {Status(Ui.T("已取消，未发送。"));return;}
             ResetPlan();var token=Begin();
             Status(Ui.T("正在等待模型，按 Esc 取消…"));
@@ -114,14 +95,14 @@ namespace Jixiang
         void OnUI(int id,Action action) {
             View.Dispatcher.BeginInvoke(new Action(()=>{if(!closed && session==id && speech!=null) action();}));
         }
-        internal Window ReviewVoice(string prompt) {
-            var w=new Window{Owner=View,Title=Ui.T("核对此次语音授权"),FontFamily=View.FontFamily,
+        internal Window ReviewVoice(string prompt,string title=null,string approve=null) {
+            var w=new Window{Owner=View,Title=title??Ui.T("核对此次语音授权"),FontFamily=View.FontFamily,
                 FontSize=14,Width=480,Height=Math.Min(406,SystemParameters.WorkArea.Height-15),MinHeight=250,
                 MinWidth=385,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
             var panel=new DockPanel{Margin=new Thickness(20)};
             var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0)};
             var no=new Button{Content=Ui.T("取消"),IsCancel=true,IsDefault=true,Padding=new Thickness(16,8,16,8)};
-            var yes=new Button{Content=Ui.T("确认授权"),Padding=new Thickness(16,8,16,8),Margin=new Thickness(10,0,0,0)};
+            var yes=new Button{Content=approve??Ui.T("确认授权"),Padding=new Thickness(16,8,16,8),Margin=new Thickness(10,0,0,0)};
             yes.Click+=(s,e)=>w.DialogResult=true;
             row.Children.Add(no);row.Children.Add(yes);
             DockPanel.SetDock(row,Dock.Bottom);panel.Children.Add(row);

@@ -16,6 +16,22 @@ namespace Jixiang
         public static bool English=false;
 #endif
         static readonly Dictionary<string,string> Text=new Dictionary<string,string>(StringComparer.Ordinal) {
+            {"每次发送任务、截图或语音前确认","Review each task, image or audio clip before sending"},
+            {"配置","Profiles"},
+            {"＋ 新增","+ Add"},
+            {"移除此配置","Remove profile"},
+            {"配置名称","Profile name"},
+            {"服务地址（基础地址或完整请求地址）","Service URL (base or full request URL)"},
+            {"测试连接","Test connection"},
+            {"获取模型","Fetch models"},
+            {"测试和获取仅向上方地址请求模型列表，附带所填密钥。","Test and Fetch only request the catalog above, with the configured key."},
+            {"用途","Model assignments"},
+            {"操作规划","Planning"},
+            {"视觉与截图","Vision"},
+            {"语音听写","Dictation"},
+            {"F8 口令始终在本机识别。听写只转为文字。","F8 commands stay on this device. Dictation only fills the editor."},
+            {"在本机加密保存配置和密钥","Save encrypted profiles and keys on this device"},
+            {"仅当前 Windows 账户可读取。取消勾选并应用将清除已保存的配置。","Tied to this Windows account. Uncheck and apply to clear saved settings."},
             {"交给模型","Ask model"},
             {"仅在本次会话保留","Session only"},
             {"仅在练习清单中，连续识别并执行勾选和取消勾选，最长 30 秒。","Apply checkbox commands in the practice list for up to 30 seconds."},
@@ -238,6 +254,7 @@ namespace Jixiang
             {"确认授权","Allow once per action"},
             {"已切换到中文，目标已重置。","Switched to English. Target reset to practice."},
         };
+        public static string Pick(string zh,string en) {return English?en:zh;}
         public static string T(string original) {
             if(!English)return original;
             string translation;

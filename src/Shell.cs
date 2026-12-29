@@ -17,7 +17,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Jixiang Desktop Assistant")]
 [assembly: AssemblyProduct("Jixiang Desktop Assistant")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 namespace Jixiang
 {
@@ -67,13 +67,14 @@ namespace Jixiang
         Frame current=new Frame();
         List<Step> plan;
         int index;
-        Service service;
+        Profiles profiles=new Profiles();
+        Vault vault=new Vault(AppDomain.CurrentDomain.BaseDirectory);
         CancellationTokenSource running;
         SpeechRecognitionEngine speech;
         bool busy,changing,closed,preparing;
         readonly List<CheckBox> checklist=new List<CheckBox>();
         internal static Shell Current;
-        public Shell() {
+        public Shell(bool loadSettings=true) {
             Current=this;
             var area=SystemParameters.WorkArea;
             double ratio=Math.Min(1,Math.Min((area.Width-10)/View.MinWidth,(area.Height-10)/View.MinHeight));
@@ -98,8 +99,8 @@ namespace Jixiang
             View.StateChanged+=(s,e)=>{
                 if(View.WindowState==WindowState.Minimized) Cancel(Ui.T("已暂停，恢复后请重新预览。"));
             };
-            View.Deactivated+=(s,e)=>{if(speech!=null || preparing) Cancel(Ui.T("窗口失去焦点，已关闭麦克风。"));};
-            View.Closing+=(s,e)=>{closed=true; Cancel(Ui.T("已停止"));service=null;};
+            View.Deactivated+=(s,e)=>{if(speech!=null || preparing || recording!=null) Cancel(Ui.T("窗口失去焦点，已关闭麦克风。"));};
+            View.Closing+=(s,e)=>{closed=true; Cancel(Ui.T("已停止"));profiles=new Profiles();};
             View.PreviewKeyDown+=(s,e)=>{
                 if(e.Key==Key.Escape) {e.Handled=true;Cancel(Ui.T("已停止。已发出的操作无法撤回。"));}
                 if(e.Key==Key.F8 && !e.IsRepeat) {e.Handled=true;Listen(false);}
@@ -131,7 +132,7 @@ namespace Jixiang
             Btn("Locale").Click+=(s,e)=>SwitchLanguage();
             Btn("Settings").Click+=(s,e)=>Configure();
             Btn("Talk").Click+=(s,e)=>Listen(false);
-            Btn("Dictate").Click+=(s,e)=>Listen(true);
+            Btn("Dictate").Click+=(s,e)=>Dictate();
             Btn("Clear").Click+=(s,e)=>{Input.Clear();ResetPlan();Status(Ui.T("已清除指令与预览。"));};
             Btn("Preview").Click+=(s,e)=>Preview();
             Btn("Ask").Click+=(s,e)=>Ask();
@@ -141,6 +142,7 @@ namespace Jixiang
             ResetTasks();
             Sample(false);
             Status(Ui.T("练习窗口 · 未读取其他窗口，麦克风已关闭"));
+            if(loadSettings)try {profiles=vault.Load();} catch(Notice e) {Error(e);}
             State();
         }
         void Status(string s,bool error=false) {
@@ -164,8 +166,10 @@ namespace Jixiang
             Btn("Talk").Background=ColorOf(speech==null?"#086F63":"#A74534");
             Btn("Stop").IsEnabled=!idle||plan!=null;
             Visible(Btn("Run"),plan!=null && index<plan.Count);
-            Text("Mode").Text=service==null?Ui.T("本地指令"):Ui.T("模型已配置");
-            Btn("Ask").Content=service==null?Ui.T("交给模型"):current.Picture==null?Ui.T("交给模型"):Ui.T("连同截图提问");
+            Text("Mode").Text=profiles.Items.Count==0?Ui.T("本地指令"):Ui.T("模型已配置");
+            Btn("Ask").Content=current.Picture==null?Ui.T("交给模型"):Ui.T("连同截图提问");
+            Btn("Dictate").Content=recording!=null?Ui.Pick("结束录音","Finish audio"):profiles.Speech==null?Ui.T("自由听写"):Ui.Pick("模型听写","AI dictation");
+            Btn("Dictate").IsEnabled=idle || recording!=null;
             Visible(Btn("Discard"),current.Picture!=null);
             Visible(Live,target.Practice);
             Visible(Btn("Arm"),!target.Practice);
@@ -180,6 +184,7 @@ namespace Jixiang
         }
         void Cancel(string message) {
             if(running!=null) running.Cancel();
+            CancelRecording();
             EndSpeech();
             ResetPlan();
             if(!target.Practice) Discard();
@@ -308,8 +313,8 @@ namespace Jixiang
                 Status(Ui.English?"A task matches a translated example. Reset your practice list first.":"自建待办与译名重复，请先重置练习清单。",true);
                 return;
             }
-            var next=new Shell();
-            next.service=service;
+            var next=new Shell(false);
+            next.profiles=profiles;next.vault=vault;
             next.Live.IsChecked=Live.IsChecked;
             for(int i=0;i<checklist.Count;i++) {
                 if(i>=3)next.AddTask((string)checklist[i].Content);

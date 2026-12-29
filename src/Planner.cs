@@ -14,25 +14,6 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 
 namespace Jixiang
 {
-    sealed class Service
-    {
-        public readonly Uri Address;
-        public readonly string Model, Key;
-        public readonly bool Native;
-        public Service(string endpoint,string model,string key,bool native) {
-            Uri u;
-            if (!Uri.TryCreate(endpoint,UriKind.Absolute,out u) || !String.IsNullOrEmpty(u.UserInfo) ||
-                !String.IsNullOrEmpty(u.Query) || !String.IsNullOrEmpty(u.Fragment) ||
-                endpoint.Contains("\\") || endpoint.Any(ch=>Char.IsWhiteSpace(ch) || Char.IsControl(ch)) ||
-                (u.Scheme!="https" && !(u.Scheme=="http" && (u.Host=="127.0.0.1" || u.Host=="[::1]"))))
-                throw new Notice(Ui.T("请输入完整 HTTPS 地址。本机 HTTP 仅支持 127.0.0.1 和 [::1]。"));
-            if (String.IsNullOrWhiteSpace(model)||model.Length>120||model.Any(Char.IsControl))
-                throw new Notice(Ui.T("请填写模型名。"));
-            if (key.Length>1024 || key.Any(ch=>ch<'!' || ch>'~'))
-                throw new Notice(Ui.T("请检查密钥是否含空格或特殊字符。"));
-            Address=u; Model=model; Key=key; Native=native;
-        }
-    }
     sealed class Plan
     {
         public List<Step> Steps;
@@ -60,9 +41,28 @@ namespace Jixiang
             }).ToArray(), originalWidth=frame.Width,originalHeight=frame.Height };
             var json=Json(7000000);
             string body=json.Serialize(data);
+            string image=frame.Picture==null?null:Convert.ToBase64String(frame.Picture);
+            if(service.Mode==Protocol.Transcription)throw Invalid();
+            if(service.Mode==Protocol.Responses) {
+                var parts=new List<object>{new {type="input_text",text=body}};
+                if(image!=null)parts.Add(new {type="input_image",image_url="data:image/png;base64,"+image});
+                return json.Serialize(new {model=service.Model,instructions=Instruction,store=false,
+                    max_output_tokens=1200,input=new[]{new{role="user",content=parts}}});
+            }
+            if(service.Mode==Protocol.Messages) {
+                var parts=new List<object>{new{type="text",text=body}};
+                if(image!=null)parts.Add(new {type="image",source=new{type="base64",media_type="image/png",data=image}});
+                return json.Serialize(new {model=service.Model,system=Instruction,max_tokens=900,
+                    messages=new[]{new{role="user",content=parts}}});
+            }
+            if(service.Mode==Protocol.Gemini) {
+                var parts=new List<object>{new{text=body}};
+                if(image!=null)parts.Add(new {inlineData=new{mimeType="image/png",data=image}});
+                return json.Serialize(new {systemInstruction=new{parts=new[]{new{text=Instruction}}},
+                    contents=new[]{new{role="user",parts=parts}},generationConfig=new{responseMimeType="application/json"}});
+            }
             var user=new Map{{"role","user"},{"content",body}};
-            if (frame.Picture!=null) {
-                string image=Convert.ToBase64String(frame.Picture);
+            if(image!=null) {
                 if (service.Native) user["images"]=new[]{image};
                 else user["content"]=new object[]{
                     new {type="text",text=body},
@@ -85,12 +85,42 @@ namespace Jixiang
             if (o==null) throw Invalid();
             return o;
         }
-        public static Plan Decode(string raw,bool native,Frame f) {
+        static string Source(Map outer,Protocol mode) {
+            if(outer.ContainsKey("error") && outer["error"]!=null)throw Invalid();
+            if(mode==Protocol.Ollama)return (string)Object(outer["message"])["content"];
+            if(mode==Protocol.Chat)return (string)Object(Object(((object[])outer["choices"])[0])["message"])["content"];
+            object[] content;
+            string kind="text";
+            if(mode==Protocol.Messages)content=(object[])outer["content"];
+            else if(mode==Protocol.Gemini) {
+                var candidate=Object(((object[])outer["candidates"])[0]);
+                if(candidate.ContainsKey("finishReason") && (string)candidate["finishReason"]!="STOP")throw Invalid();
+                content=(object[])Object(candidate["content"])["parts"];
+            } else if(mode==Protocol.Responses) {
+                if(outer.ContainsKey("status") && (string)outer["status"]!="completed")throw Invalid();
+                var message=((object[])outer["output"]).Select(Object).Single(m=>(string)m["type"]=="message");
+                content=(object[])message["content"];kind="output_text";
+            } else throw Invalid();
+            var text=new StringBuilder();
+            foreach(var value in content) {
+                Map part=Object(value);
+                if(part.ContainsKey("thought") && true.Equals(part["thought"]))continue;
+                if(mode!=Protocol.Gemini && (string)part["type"]!=kind) {
+                    if((string)part["type"]=="thinking" || (string)part["type"]=="redacted_thinking")continue;
+                    throw Invalid();
+                }
+                text.Append((string)part["text"]);
+            }
+            return text.ToString();
+        }
+        public static Plan Decode(string raw,bool native,Frame frame) {
+            return Decode(raw,native?Protocol.Ollama:Protocol.Chat,frame);
+        }
+        public static Plan Decode(string raw,Protocol protocol,Frame f) {
             try {
                 var j=Json();
                 var outer=Object(j.DeserializeObject(raw));
-                var message=native?Object(outer["message"]):Object(Object(((object[])outer["choices"])[0])["message"]);
-                var s=(string)message["content"];
+                var s=Source(outer,protocol);
                 if (String.IsNullOrWhiteSpace(s)||s.Length>8192) throw Invalid();
                 var root=Object(j.DeserializeObject(s));
                 if (root.Count!=1) throw Invalid();
@@ -115,38 +145,12 @@ namespace Jixiang
             } catch(Notice) { throw; } catch(Exception) { throw Invalid(); }
         }
         public static async Task<Plan> Query(Service service, Frame f, string request, CancellationToken token,int timeoutMs=35000) {
-            using (var h=new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false,UseProxy=false,UseDefaultCredentials=false})
-            using (var client=new HttpClient(h))
-            using (var post=new HttpRequestMessage(HttpMethod.Post,service.Address))
-            using (var limit=CancellationTokenSource.CreateLinkedTokenSource(token)) {
-                limit.CancelAfter(timeoutMs);
-                var ct=limit.Token;
-                if (service.Key.Length>0) post.Headers.Authorization=new AuthenticationHeaderValue("Bearer",service.Key);
-                post.Headers.ExpectContinue=false;
-                post.Content=new StringContent(Payload(service,f,request),Encoding.UTF8,"application/json");
-                try {
-                    using (var response=await client.SendAsync(post,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false)) {
-                        if ((int)response.StatusCode==429) throw new Notice(Ui.T("请求过于频繁，请稍后再试。"));
-                        if (response.StatusCode==HttpStatusCode.Unauthorized || response.StatusCode==HttpStatusCode.Forbidden)
-                            throw new Notice(Ui.T("请求未获许可，请检查模型设置。"));
-                        if (!response.IsSuccessStatusCode) throw new Notice(Ui.T("模型请求失败，请检查服务和配置。"));
-                        using (ct.Register(response.Dispose))
-                        using (var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                        using (var buffer=new MemoryStream()) {
-                            var block=new byte[4096]; int len;
-                            while ((len=await stream.ReadAsync(block,0,block.Length,ct).ConfigureAwait(false))!=0) {
-                                if(buffer.Length+len>65536) throw Invalid();
-                                buffer.Write(block,0,len);
-                            }
-                            ct.ThrowIfCancellationRequested();
-                            return Decode(Encoding.UTF8.GetString(buffer.ToArray()),service.Native,f);
-                        }
-                    }
-                } catch(Notice) {throw;} catch(Exception) {
-                    token.ThrowIfCancellationRequested();
-                    throw new Notice(ct.IsCancellationRequested?Ui.T("等待超时，未自动重试。"):Ui.T("连接中断，请检查模型服务。"));
-                }
-            }
+            string raw=await Transport.Send(service,service.Address,
+                new StringContent(Payload(service,f,request),Encoding.UTF8,"application/json"),token,timeoutMs).ConfigureAwait(false);
+            if(service.EchoesKey(raw))throw Invalid();
+            var plan=Decode(raw,service.Mode,f);
+            if(service.EchoesKey(plan.Answer??"") || (plan.Steps!=null && plan.Steps.Any(i=>service.EchoesKey(i.Value))))throw Invalid();
+            return plan;
         }
     }
 }

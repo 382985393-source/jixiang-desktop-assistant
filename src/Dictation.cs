@@ -1,0 +1,168 @@
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Threading;
+using Map=System.Collections.Generic.Dictionary<string,object>;
+
+namespace Jixiang
+{
+    // A single bounded waveIn buffer, with no disk-backed recording or audio callback.
+    sealed class AudioClip : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential,Pack=2)]
+        struct Format {
+            public ushort Type,Channels;
+            public uint Rate,ByteRate;
+            public ushort Align,Bits,Extra;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct Header {
+            public IntPtr Data;
+            public uint Size,Used;
+            public IntPtr User;
+            public uint Flags,Loops;
+            public IntPtr Next,Reserved;
+        }
+        [DllImport("winmm.dll")]static extern uint waveInOpen(out IntPtr device,uint id,ref Format f,IntPtr cb,IntPtr instance,uint flags);
+        [DllImport("winmm.dll")]static extern uint waveInPrepareHeader(IntPtr device,IntPtr h,uint size);
+        [DllImport("winmm.dll")]static extern uint waveInAddBuffer(IntPtr device,IntPtr h,uint size);
+        [DllImport("winmm.dll")]static extern uint waveInStart(IntPtr device);
+        [DllImport("winmm.dll")]static extern uint waveInReset(IntPtr device);
+        [DllImport("winmm.dll")]static extern uint waveInUnprepareHeader(IntPtr device,IntPtr h,uint size);
+        [DllImport("winmm.dll")]static extern uint waveInClose(IntPtr device);
+        const int Limit=32000*15;
+        readonly uint size=(uint)Marshal.SizeOf(typeof(Header));
+        IntPtr device,header,data;
+        bool prepared;
+        static void Check(uint code) {
+            if(code!=0)throw new Notice(Ui.Pick("录音不可用，请检查麦克风和权限。","Check your microphone and recording permission."));
+        }
+        public AudioClip() {
+            try {
+                var fmt=new Format{Type=1,Channels=1,Rate=16000,ByteRate=32000,Align=2,Bits=16};
+                Check(waveInOpen(out device,UInt32.MaxValue,ref fmt,IntPtr.Zero,IntPtr.Zero,0));
+                data=Marshal.AllocHGlobal(Limit);
+                header=Marshal.AllocHGlobal((int)size);
+                Marshal.StructureToPtr(new Header{Data=data,Size=Limit},header,false);
+                Check(waveInPrepareHeader(device,header,size));prepared=true;
+                Check(waveInAddBuffer(device,header,size));
+                Check(waveInStart(device));
+            } catch {Dispose();throw;}
+        }
+        public static byte[] Wave(byte[] pcm) {
+            if(pcm==null || pcm.Length<6400 || pcm.Length>Limit || pcm.Length%2!=0)
+                throw new Notice(Ui.Pick("录音太短或格式无效，请重试。","The clip is too short or invalid. Try again."));
+            using(var mem=new MemoryStream())
+            using(var writer=new BinaryWriter(mem)) {
+                writer.Write(Encoding.ASCII.GetBytes("RIFF"));writer.Write(36+pcm.Length);
+                writer.Write(Encoding.ASCII.GetBytes("WAVEfmt "));writer.Write(16);
+                writer.Write((short)1);writer.Write((short)1);writer.Write(16000);writer.Write(32000);
+                writer.Write((short)2);writer.Write((short)16);writer.Write(Encoding.ASCII.GetBytes("data"));
+                writer.Write(pcm.Length);writer.Write(pcm);writer.Flush();
+                return mem.ToArray();
+            }
+        }
+        public byte[] Finish() {
+            Check(waveInReset(device));
+            var h=(Header)Marshal.PtrToStructure(header,typeof(Header));
+            if(h.Used>Limit)throw new InvalidDataException();
+            var pcm=new byte[h.Used];
+            Marshal.Copy(data,pcm,0,pcm.Length);
+            try{return Wave(pcm);}finally{Array.Clear(pcm,0,pcm.Length);}
+        }
+        public void Dispose() {
+            if(device!=IntPtr.Zero) {
+                waveInReset(device);
+                if(prepared && waveInUnprepareHeader(device,header,size)!=0)return;
+                waveInClose(device);device=IntPtr.Zero;
+            }
+            if(header!=IntPtr.Zero){Marshal.FreeHGlobal(header);header=IntPtr.Zero;}
+            if(data!=IntPtr.Zero){Marshal.Copy(new byte[Limit],0,data,Limit);Marshal.FreeHGlobal(data);data=IntPtr.Zero;}
+        }
+    }
+
+    static class Transcription
+    {
+        public static async Task<string> Send(Service service,byte[] wave,string language,CancellationToken token) {
+            if(service.Mode!=Protocol.Transcription || (language!="zh" && language!="en"))
+                throw new Notice(Ui.Pick("请指定语音转写协议。","Choose the audio transcription protocol."));
+            using(var parts=new MultipartFormDataContent()) {
+                var clip=new ByteArrayContent(wave);
+                clip.Headers.ContentType=new MediaTypeHeaderValue("audio/wav");
+                parts.Add(clip,"file","dictation.wav");
+                parts.Add(new StringContent(service.Model),"model");
+                parts.Add(new StringContent(language),"language");
+                parts.Add(new StringContent("json"),"response_format");
+                string raw=await Transport.Send(service,service.Address,parts,token).ConfigureAwait(false);
+                try {
+                    var response=(Map)new JavaScriptSerializer{RecursionLimit=12,MaxJsonLength=65536}.DeserializeObject(raw);
+                    if(response.ContainsKey("error"))throw new FormatException();
+                    string value=((string)response["text"]).Trim();
+                    if(value.Length==0 || value.Length>650 || service.EchoesKey(value) ||
+                        Regex.IsMatch(value,@"(?i)[\p{Cf}\p{Cc}]|https?://|bearer\s|api[_ -]?key|traceback|stack trace|(?:\d{1,3}\.){3}\d{1,3}"))throw new FormatException();
+                    return value;
+                } catch(Exception) {throw new Notice(Ui.Pick("没有可用的听写结果，请重试。","No usable transcript. Try again."));}
+            }
+        }
+    }
+
+    sealed partial class Shell
+    {
+        AudioClip recording;
+        readonly DispatcherTimer recordingTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
+        void RecordingLimit(object sender,EventArgs args) {if(recording!=null)Dictate();}
+        void CancelRecording() {
+            if(recording==null)return;
+            recordingTimer.Stop();recordingTimer.Tick-=RecordingLimit;
+            recording.Dispose();recording=null;busy=false;
+        }
+        internal Window ReviewAudio(Service dest,int seconds) {
+            var text=Ui.Pick("接收地址和模型","Endpoint and model")+"\n"+dest.Address.AbsoluteUri+"\n"+dest.Model+
+                "\n\n"+seconds+Ui.Pick(" 秒录音 · 不含窗口和截图"," seconds of audio · No controls or screenshot")+
+                "\n"+(dest.Key.Length==0?Ui.T("未填密钥"):Ui.T("附带所填密钥"))+
+                Ui.Pick("\n服务可能保留录音或收费。听写只填入输入框，不触发操作。",
+                        "\nThe service may keep recordings or charge fees. The transcript only fills the editor.");
+            return ReviewVoice(text,Ui.Pick("确认发送录音","Review audio"),Ui.T("仅发送这一次"));
+        }
+        async void Dictate() {
+            var dest=profiles.Dictation();
+            if(dest==null){Listen(true);return;}
+            if(recording==null) {
+                if(busy || speech!=null || preparing || !View.IsActive)return;
+                ResetPlan();
+                try {
+                    recording=new AudioClip();busy=true;
+                    recordingTimer.Tick+=RecordingLimit;recordingTimer.Start();
+                    State();
+                    Status(Ui.Pick("正在录音 · 最长 15 秒。结束后核对，Esc 放弃。","Recording · Up to 15 seconds. Finish to review. Esc discards."));
+                } catch(Exception e){CancelRecording();State();Error(e);}
+                return;
+            }
+            byte[] data=null;
+            try {data=recording.Finish();}
+            catch(Exception e){Error(e);return;}
+            finally {CancelRecording();State();}
+            try {
+                if(ReviewAudio(dest,(int)Math.Ceiling((data.Length-44)/32000.0)).ShowDialog()!=true) {
+                    Status(Ui.T("已取消，未发送。"));return;
+                }
+                var token=Begin();
+                Status(Ui.Pick("正在转写 · Esc 取消","Transcribing · Esc to cancel"));
+                try {
+                    var result=await Transcription.Send(dest,data,Ui.English?"en":"zh",token);
+                    token.ThrowIfCancellationRequested();
+                    Input.Text=result;Status(Ui.T("已转成文字，请核对后预览。"));
+                } catch(OperationCanceledException){} catch(Exception e){Error(e);}
+                finally {Finish();}
+            } finally {Array.Clear(data,0,data.Length);}
+        }
+    }
+}

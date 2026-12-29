@@ -24,7 +24,7 @@ The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified
 3. Choose a non-sensitive application under **Target window**. Select a row or type a command. Press Enter to preview. Confirm each external step separately. The selected app must expose supported controls.
 4. To work by voice, Ctrl-select up to six controls, choose **Enable voice** and review the exact actions. Speak one action at a time. A matching command can act immediately. Each permission expires after use or 30 seconds. Text entry always requires manual review.
 
-Speech uses the Windows desktop speech recognizer for the selected language. If it is missing, install a matching Windows speech pack or use typed commands. The program does not download speech models. Speech recognition needs microphone access.
+F8 and default dictation use the Windows desktop speech recognizer for the selected language. If it is missing, install a matching Windows speech pack or use typed commands. The program does not download speech models. Speech recognition needs microphone access.
 
 **Esc** in the assistant cancels pending work. Audio capture stops when the assistant loses focus. Actions already dispatched to another application and requests already transmitted cannot be recalled.
 
@@ -38,13 +38,33 @@ Speech uses the Windows desktop speech recognizer for the selected language. If 
 
 Numbers count rows in the current list. For example, `click #2` refers to row two, while `click the second button` counts only buttons. Say one command at a time. The first ten positions support English number words.
 
-## Optional screen-aware planning
+## Model settings
 
-Open **Model settings** for local Ollama or an OpenAI-compatible Chat Completions endpoint. Supply the full request URL, a model name and an optional key. Plain HTTP is limited to numeric loopback addresses. Choose a model that accepts image inputs if you plan to send a screenshot.
+Choose **Model settings** to connect a local model or your own service. Basic commands work without a model.
 
-- **Ask model** opens a review of the recipient, task and supported control metadata. An image is included only after **Capture window**. Returning to the list keeps the image attached until you choose **Clear image** or the request finishes.
-- The service can propose a bounded plan or return a text answer. Responses cannot directly issue clicks, shell commands or arbitrary keystrokes. No microphone audio is sent by the app.
-- Your selected service may store requests and charge fees. A local endpoint can relay to a hosted model. Check its configuration.
+1. Name a profile and select its protocol. You can keep up to 32 profiles. Enter a service URL and, if required, a key. A change of URL or protocol clears the key.
+2. Type the model ID or choose **Fetch models**. **Test connection** also requests the displayed catalog with the configured key. Both commands send no task, image or audio. A successful check confirms catalog access only. A service can support generation without a catalog. You can still enter the ID manually.
+3. Assign profiles under **Planning**, **Vision** and **Dictation**. For example, use a local model for text, an image-capable model for screenshots and Windows speech for dictation. A missing assignment stops that request.
+4. Choose **Apply**. Settings stay in memory by default. To reuse them, select **Save encrypted profiles and keys on this device** before applying. Both editions in the same folder can open saved profiles under the same Windows account. Uncheck and apply to clear the saved set. See [storage and privacy](SECURITY.md).
+
+| Protocol | Use | Address |
+| --- | --- | --- |
+| Ollama | Local planning or vision | Numeric loopback, e.g. `http://127.0.0.1:11434` |
+| Chat Completions | Planning or vision | Compatible local service or HTTPS |
+| Responses | Planning or vision | Service root, versioned base or request URL |
+| Claude Messages | Planning or vision | Service root, versioned base or request URL |
+| Gemini | Planning or vision with generateContent | Use the short model ID without `models/` |
+| Audio transcriptions | Dictation only | Multipart WAV in, JSON text out |
+
+Use HTTPS outside numeric loopback (`127.0.0.1` or `[::1]`). Omit credentials, query strings and fragments from URLs. For a custom base path, include its version or a trailing slash. Verify the final destination at every prompt. Catalog retrieval stops after six pages or 1,500 IDs. Actual model capabilities and access vary.
+
+**Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or the request finishes. A reply can produce a preview or a text answer. External steps require confirmation.
+
+**F8** always uses the Windows recognizer. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only fills the editor. Review the text before previewing a plan. A service can retain data or charge fees, including through a local relay.
+
+### Extending the protocols
+
+A compatible service needs no code changes. To support another wire format, append an enum member without renumbering existing profiles. Add URL handling, authentication and catalog parsing in [Services.cs](src/Services.cs). Implement request and response mapping in [Planner.cs](src/Planner.cs) or [Dictation.cs](src/Dictation.cs). Update role validation, both languages and [loopback tests](tests/Models.cs). Keep confirmation, cancellation and local plan validation in place. Rebuild both editions.
 
 ## Development
 
@@ -52,7 +72,7 @@ Open **Model settings** for local Ollama or an OpenAI-compatible Chat Completion
 .\build.cmd out test
 ```
 
-The test runner builds an isolated fixture window, exercises real UI Automation and window capture, serves mock HTTP responses on loopback, and writes practice-only UI renders to the output folder. The speech test uses a synthesized WAV in memory and may skip on computers without matching speech components. The test suite also checks bilingual controls, consent screens and safe cancellation across language changes. No personal application is a test target.
+The test runner builds an isolated fixture window, exercises real UI Automation and window capture, serves mock HTTP responses on loopback, and writes practice and sample profile renders to the output folder. The speech test uses a synthesized WAV in memory and may skip on computers without matching speech components. The test suite also checks bilingual controls, consent screens and safe cancellation across language changes. No personal application is a test target.
 
 | File | Responsibility |
 | --- | --- |
@@ -60,6 +80,8 @@ The test runner builds an isolated fixture window, exercises real UI Automation 
 | [Desktop.cs](src/Desktop.cs) | Process binding, window capture, accessible controls and execution |
 | [Ui.cs](src/Ui.cs) | Embedded interface translations for both editions |
 | [Voice.cs](src/Voice.cs) | Speech grammars and one-use voice permissions |
+| [ModelWindow.cs](src/ModelWindow.cs) and [Profiles.cs](src/Profiles.cs) | Profile editor, model assignments and optional Windows encryption |
+| [Services.cs](src/Services.cs) and [Dictation.cs](src/Dictation.cs) | Transport, catalog lookup and opt-in audio transcription |
 | [Planner.cs](src/Planner.cs) | Model payloads and response validation |
 | [Shell.cs](src/Shell.cs) and [Interaction.cs](src/Interaction.cs) | WPF window, practice tasks, consent and cancellation |
 

@@ -10,7 +10,7 @@ set "out=%~dp0out"
 if not "%~1"=="" set "out=%~f1"
 if not exist "%out%" mkdir "%out%" || exit /b 1
 set "compile="%fx%\csc.exe" /nologo /codepage:65001 /platform:x64 /optimize+ /debug- /warnaserror+"
-set "refs=/lib:"%fx%\WPF" /r:System.Xaml.dll,WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Net.Http.dll,System.Drawing.dll,System.Web.Extensions.dll /r:"%speech%""
+set "refs=/lib:"%fx%\WPF" /r:System.Security.dll,System.Xaml.dll,WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Net.Http.dll,System.Drawing.dll,System.Web.Extensions.dll /r:"%speech%""
 %compile% /target:exe /out:"%out%\MakeIcon.exe" tools\MakeIcon.cs || exit /b 1
 "%out%\MakeIcon.exe" "%out%\Jixiang.ico" || exit /b 1
 set "app=%refs% /win32icon:"%out%\Jixiang.ico" /resource:src\Main.xml,Main.xml /resource:src\Settings.xml,Settings.xml src\*.cs"

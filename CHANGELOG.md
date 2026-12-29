@@ -1,3 +1,17 @@
+# 0.3.0 · Model settings · 2026-12-29
+
+- Assign separate profiles for planning, screenshot questions and dictation. Keep up to 32 profiles. Storage is session-only by default, with optional Windows encryption.
+- Use local Ollama, Chat Completions, Responses, Claude Messages or Gemini for planning and supported vision tasks. Type model IDs or fetch a catalog. Connection tests check catalog access only.
+- Add optional Audio Transcriptions dictation with a separate confirmation for each clip of up to 15 seconds. F8 stays local. Transcripts only fill the editor.
+- The English and Chinese Windows editions share the same features. This source preview includes loopback tests. Live service access, pricing and model capabilities depend on your setup.
+
+## 即象桌面助手 0.3.0 · 模型设置
+
+- 操作规划、截图提问、语音听写可分别指定模型，最多 32 组配置。默认仅本次有效，可选 Windows 本机加密保存。
+- 规划和视觉支持本机 Ollama、Chat Completions、Responses、Claude Messages 和 Gemini。可手填模型名或获取模型列表，测试连接只检查列表访问。
+- 新增可选的语音转写服务，每段录音最长 15 秒，发送前单独确认。F8 口令留在本机，转写结果只填入输入框。
+- 中英文 Windows 版本功能同步。公开预览版提供源码和本机模拟测试，真实服务权限、费用及模型能力以所选配置为准。
+
 # 0.2.0 · English and Simplified Chinese · 2026-12-29
 
 - Build both Windows editions from one source tree. Switch languages from the title bar.

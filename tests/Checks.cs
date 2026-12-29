@@ -38,6 +38,8 @@ namespace Jixiang
             if (args.Contains("--fixture")) return Fixture();
             try {
                 Logic();
+                ProfileChecks();
+                ProtocolChecks().GetAwaiter().GetResult();
                 Network().GetAwaiter().GetResult();
                 Ui.English=true;
                 try {Network().GetAwaiter().GetResult();} finally {Ui.English=false;}
@@ -292,13 +294,14 @@ namespace Jixiang
             var app=new Application();
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-            var s=new Shell();
+            var s=new Shell(false);
             s.View.WindowStartupLocation=WindowStartupLocation.Manual;
             s.View.Left=-30000;s.View.Top=-30000;
             s.View.ShowActivated=false;s.View.ShowInTaskbar=false;s.View.Show();Pump(180);
             Action<string> press=name=>s.Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Render(s,"home");
             CheckConsent(s);
+            ModelUi(s);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"startup");
             Check(Shell.Load("Settings.xml").FindName("Endpoint")!=null,"settings UI");
             press("Preview");Pump(80);Render(s,"preview");
@@ -326,6 +329,7 @@ namespace Jixiang
             Check(s.Find<TextBox>("Request").Text=="Check Photos then check Subtitles","English example");
             Render(s,"en-home");
             CheckConsent(s);
+            ModelUi(s);
             press("Preview");Pump(120);Render(s,"en-preview");
             Check(s.Find<Button>("Run").Content.ToString()=="Run 2 steps","English approval");
             press("Run");Until(()=>s.Find<TextBlock>("Count").Text=="Done  2 / 3" && s.Find<Button>("Preview").IsEnabled,"English two steps");
