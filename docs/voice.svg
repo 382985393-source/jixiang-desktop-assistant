@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="242" viewBox="0 0 980 242" role="img" aria-label="Choose one window. Review two controls. Speak one command at a time.">
+ <rect width="980" height="242" rx="20" fill="#f0f6f5"/>
+ <g font-family="Segoe UI, Arial, Microsoft YaHei, sans-serif" fill="#153b40">
+  <g font-size="17" font-weight="600">
+   <text x="30" y="40">01　选择窗口 · Choose</text>
+   <text x="354" y="40">02　核对操作 · Review</text>
+   <text x="678" y="40">03　说出指令 · Speak</text>
+  </g>
+  <g fill="#fff" stroke="#d4e5e1">
+   <rect x="28" y="58" width="277" height="157" rx="12"/>
+   <rect x="352" y="58" width="277" height="157" rx="12"/>
+   <rect x="676" y="58" width="277" height="157" rx="12"/>
+  </g>
+  <path d="M317 138h21l-7-7m7 7-7 7M641 138h21l-7-7m7 7-7 7" fill="none" stroke="#588982" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="47" y="78" width="239" height="45" rx="7" fill="#e1f4eb"/>
+  <path d="M58 109l17-22-4 22zm17 0 3-17 9 17zm-16 3h29l-6 4H64z" fill="#0c665d"/>
+  <text x="99" y="108" font-size="17" font-weight="600">今日清单</text>
+  <circle cx="256" cy="100" r="12" fill="#f6c67f"/>
+  <g stroke="#53847f" fill="none" stroke-width="1.6"><rect x="53" y="140" width="16" height="16" rx="4"/><rect x="53" y="177" width="16" height="16" rx="4"/></g>
+  <g font-size="15">
+   <text x="81" y="154">整理照片</text><text x="81" y="191">校对字幕</text>
+   <text x="374" y="97">勾选　整理照片</text><text x="374" y="135">勾选　校对字幕</text>
+   <text x="543" y="97" fill="#197967">× 1</text><text x="543" y="135" fill="#197967">× 1</text>
+   <text x="711" y="103" font-size="19" font-weight="600">“勾选整理照片”</text>
+   <path d="M711 134v8m7-14v20m7-26v31m7-22v15m7-21v25m7-35v44m7-30v19m7-14v8m7-15v22m7-16v11" stroke="#087465" stroke-width="4" stroke-linecap="round"/>
+   <text x="710" y="191" fill="#096957">✓　已完成 1 / 2</text>
+  </g>
+  <rect x="374" y="158" width="233" height="38" rx="8" fill="#096c61"/>
+  <text x="490" y="183" font-size="15" text-anchor="middle" fill="#fff">确认授权 · 30 s</text>
+ </g>
+</svg>
