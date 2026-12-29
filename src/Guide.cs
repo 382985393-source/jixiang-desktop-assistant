@@ -25,6 +25,10 @@ namespace Jixiang
             Btn("StripStop").Content=Ui.Pick("停止","Stop");
             Btn("Mini").Click+=(s,e)=>Compact(true);
             Btn("ExpandBar").Click+=(s,e)=>Compact(false);
+            Btn("StripPinned").Content=Ui.Pick("已固定","Pinned");
+            Btn("StripPinned").Click+=(s,e)=>PinnedMenu();
+            Btn("StripDraft").Content=Ui.Pick("只记文字","Draft only");
+            Btn("StripDraft").Click+=(s,e)=>OpenDraft();
             Btn("StripTalk").Click+=(s,e)=>Listen(false);
             Btn("StripStop").Click+=(s,e)=>Cancel(Ui.T("已停止。已发出的操作无法撤回。"));
             Btn("Revert").Click+=(s,e)=>UndoPreview();
@@ -39,7 +43,7 @@ namespace Jixiang
                     Ui.Pick("已退出指引，请重新预览并确认。","Guide closed. Preview and confirm again."));
             };
             positionWatch.Tick+=(s,e)=>{
-                if(!busy && !closed && !target.Practice && current!=null && current.Area.Width>0 && !Desktop.InPlace(target,current))
+                if(!draftOpen && !busy && !closed && !target.Practice && current!=null && current.Area.Width>0 && !Desktop.InPlace(target,current))
                     ExpireFrame();
             };
             View.Loaded+=(s,e)=>positionWatch.Start();
@@ -51,7 +55,8 @@ namespace Jixiang
             Status(Ui.Pick("窗口已变化，旧编号失效。请重新读取。","Window changed. Refresh before using numbers."),true);
         }
         void ToolbarState(bool idle) {
-            foreach(string name in new[]{"Guide","Routines","Speaking","History","Revert"})Btn(name).IsEnabled=idle;
+            foreach(string name in new[]{"Guide","Routines","Speaking","History","Revert","StripDraft","StripPinned"})Btn(name).IsEnabled=idle;
+            Visible(Btn("StripPinned"),profiles.Options.Routines.Any(r=>r.Pinned && r.VerifiedSource));
             Btn("Guide").Content=guiding?Ui.Pick("退出指引","Exit guide"):Ui.Pick("教我做","Guide me");
             Btn("Guide").Background=ColorOf(guiding?"#DDF3ED":"#FFFFFF");
             Text("Route").Text=guiding?Ui.Pick("只读 · 不执行","Read only"):
@@ -61,6 +66,7 @@ namespace Jixiang
             Visible(Btn("Revert"),!guiding && inverse!=null && plan==null);
             if(guiding) {
                 Btn("Run").IsEnabled=false;
+                Btn("Ask").IsEnabled=Btn("Capture").IsEnabled=false;
                 Live.IsEnabled=Btn("Reset").IsEnabled=Btn("Add").IsEnabled=TaskBox.IsEnabled=false;
             }
             Text("StripWindow").Text=(guiding?Ui.Pick("指引 · ","Guide · "):"")+target.Display;
@@ -79,7 +85,7 @@ namespace Jixiang
                 if(maximized)View.WindowState=WindowState.Normal;
                 normal=new Rect(View.Left,View.Top,View.Width,View.Height);
                 minW=View.MinWidth;minH=View.MinHeight;
-                View.MinWidth=480;View.MinHeight=79;View.Width=Math.Min(610,SystemParameters.WorkArea.Width-8);View.Height=83;
+                View.MinWidth=525;View.MinHeight=79;View.Width=Math.Min(735,SystemParameters.WorkArea.Width-8);View.Height=83;
                 View.ResizeMode=ResizeMode.NoResize;View.Topmost=true;
                 Text("StripNext").Text=Text("Status").Text;
             } else {
@@ -101,34 +107,42 @@ namespace Jixiang
             Mark(ex.Choices);
             Text("PlanTitle").Text=Ui.Pick("请选择编号","Choose a number");
             Visible(Find<StackPanel>("Empty"),false);
-            foreach(var match in ex.Choices) {
-                var b=new Button{Content="#"+match.Id+"  "+match.Label+" · "+match.Caption,
-                    HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,3,0,3),ToolTip=match.Label};
-                b.Click+=(s,e)=>{
-                    if(!busy && speech==null && !preparing && current.Items.Contains(match)) {
-                        if(guiding){Locate(match);return;}
-                        Suggest(match);Mark(new[]{match});if(match.Kind!="write")Preview();
-                    }
-                };
-                Steps.Children.Add(b);
-            }
+            var search=new TextBox{MaxLength=64,Height=32,Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,0,4)};
+            System.Windows.Automation.AutomationProperties.SetName(search,Ui.Pick("筛选名称或区域","Filter name or section"));
+            Steps.Children.Add(search);
+            Action filter=()=>{
+                while(Steps.Children.Count>1)Steps.Children.RemoveAt(1);
+                var matches=ManualGuide.Filter(ex.Choices,search.Text).ToList();
+                Text("Progress").Text=matches.Count+" / "+ex.Choices.Length;
+                foreach(var match in matches) {
+                    var b=new Button{Content=match.Location,HorizontalContentAlignment=HorizontalAlignment.Left,
+                        Margin=new Thickness(0,3,0,3),ToolTip=match.Location};
+                    b.Click+=(s,e)=>{if(choices!=null)Highlight(match);};
+                    Steps.Children.Add(b);
+                }
+                if(matches.Count==1)Highlight(matches[0]);else Mark(matches);
+            };
+            search.TextChanged+=(s,e)=>filter();filter();State();
+            Text("PlanTitle").Text=Ui.Pick("筛选名称或区域","Filter name or section");
             Status(ex.Message);
         }
         void Explain(List<Step> steps) {
             ResetPlan();
             if(!target.Practice && !Desktop.InPlace(target,current)){ExpireFrame();return;}
             if(mini)Compact(false);
-            var choices=steps.Select(s=>current.Resolve(s)).ToList();
+            var choices=steps.Select(s=>current.Resolve(s,true)).ToList();
+            if(current.Picture!=null)Discard();
+            manual=new ManualGuide(target,current,steps);State();
             Mark(choices);
             Text("PlanTitle").Text=Ui.Pick("操作指引","Guide");
             Text("Progress").Text=Ui.Pick("只读","Read only");
             Visible(Find<StackPanel>("Empty"),false);
             foreach(var i in steps) {
                 var b=new Button{Content=i.Title,ToolTip=i.Title,Margin=new Thickness(0,3,0,3),Foreground=ColorOf("#086F63")};
-                b.Click+=(s,e)=>{if(!busy && guiding && current.Items.Contains(choices[steps.IndexOf(i)]))Mark(new[]{current.ById(i.Id)});};
+                b.Click+=(s,e)=>{if(!busy && guiding && manual!=null)Highlight(current.ById(i.Id));};
                 Steps.Children.Add(b);
             }
-            Status(Ui.Pick("请自行操作。窗口变化后重新读取，退出指引后需重新确认。","Act manually. Refresh after changes. Exit guide and preview again to execute."));
+            Status(Ui.Pick("自行操作后点「检查这一步」。","Perform the step yourself, then choose Check step."));
         }
         void Locate(Item match) {
             if(!guiding || (!target.Practice && !Desktop.InPlace(target,current))){ExpireFrame();return;}

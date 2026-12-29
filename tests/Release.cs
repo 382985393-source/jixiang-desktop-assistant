@@ -24,7 +24,7 @@ namespace Jixiang
             var p=new Preferences();
             var app=(AssemblyInformationalVersionAttribute)Assembly.GetExecutingAssembly()
                 .GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute),false).Single();
-            Gate(1,app.InformationalVersion=="1.0.0-rc.1" && Ui.T("即象桌面助手")==Ui.Pick("即象桌面助手","Jixiang Desktop Assistant"));
+            Gate(1,app.InformationalVersion=="1.0.0-rc.2" && Ui.T("即象桌面助手")==Ui.Pick("即象桌面助手","Jixiang Desktop Assistant"));
             Gate(2,p.Engine==0 && p.Shortcut==0 && p.QuickMode==0 &&
                 VoiceCheck.Readiness(1,"en",false).Contains(LocalSpeech.Present(1)?Ui.Pick("待检查","Unchecked"):Ui.Pick("需安装","Install")) &&
                 VoiceCheck.Readiness(0,"en",false).Length>0);
@@ -165,7 +165,7 @@ namespace Jixiang
                 var vp=Desktop.NativeField(t,item,h);string note="Sample 42 云杉";
                 var once=new Attempt();int calls=0;
                 Desktop.SendOnce(once,()=>vp.Current.Value,()=>Desktop.Inspect(host).Pid==child.Id,()=>{calls++;vp.SetValue(note);},CancellationToken.None);
-                Check(once.Sent && calls==1 && Desktop.NativeField(t,item,h).Current.Value==note,"native same-field readback");
+                Check(once.Sent && calls==1 && Desktop.ConfirmRead(note,()=>Desktop.NativeField(t,item,h).Current.Value,CancellationToken.None),"native same-field readback");
                 Reject(()=>Desktop.SendOnce(new Attempt(),()=>vp.Current.Value,()=>true,()=>calls++,CancellationToken.None),"native populated field blocked");
             } finally {if(!child.HasExited){child.StandardInput.WriteLine();if(!child.WaitForExit(3000))child.Kill();}}
         }

@@ -38,6 +38,16 @@ namespace Jixiang
         [DllImport("winmm.dll")]static extern uint waveInReset(IntPtr device);
         [DllImport("winmm.dll")]static extern uint waveInUnprepareHeader(IntPtr device,IntPtr h,uint size);
         [DllImport("winmm.dll")]static extern uint waveInClose(IntPtr device);
+        [StructLayout(LayoutKind.Explicit,Size=12)]
+        struct Position { [FieldOffset(0)]public uint Type;[FieldOffset(4)]public uint Offset; }
+        [DllImport("winmm.dll")]static extern uint waveInGetPosition(IntPtr h,ref Position value,uint size);
+        public int Peak() {
+            var pos=new Position{Type=4};
+            if(device==IntPtr.Zero || waveInGetPosition(device,ref pos,12)!=0 || pos.Type!=4)return -1;
+            int end=(int)Math.Min(Limit,pos.Offset)&~1,peak=0;
+            for(int i=Math.Max(0,end-7200);i<end;i+=2)peak=Math.Max(peak,Math.Abs((int)Marshal.ReadInt16(data,i)));
+            return peak*100/32768;
+        }
         const int Limit=32000*15;
         readonly uint size=(uint)Marshal.SizeOf(typeof(Header));
         IntPtr device,header,data;
@@ -51,7 +61,7 @@ namespace Jixiang
             try {
                 var fmt=new Format{Type=1,Channels=1,Rate=16000,ByteRate=32000,Align=2,Bits=16};
                 Check(waveInOpen(out device,UInt32.MaxValue,ref fmt,IntPtr.Zero,IntPtr.Zero,0));
-                data=Marshal.AllocHGlobal(Limit);
+                data=Marshal.AllocHGlobal(Limit);Marshal.Copy(new byte[Limit],0,data,Limit);
                 header=Marshal.AllocHGlobal((int)size);
                 Marshal.StructureToPtr(new Header{Data=data,Size=(uint)(32000*seconds)},header,false);
                 Check(waveInPrepareHeader(device,header,size));prepared=true;
@@ -194,15 +204,20 @@ namespace Jixiang
             catch(Exception e){Error(e);return;}
             finally {CancelRecording();State();}
             try {
+                string lang=profiles.Options.Recognition;
+                var book=profiles;
                 if(ReviewAudio(dest,(int)Math.Ceiling((data.Length-44)/32000.0)).ShowDialog()!=true) {
                     Status(Ui.T("已取消，未发送。"));return;
+                }
+                if(book!=profiles || lang!=profiles.Options.Recognition || !dest.Same(profiles.Dictation())) {
+                    Status(Ui.Pick("配置已改变，请重新核对。","Settings changed. Review again."));return;
                 }
                 var token=Begin();
                 Status(Ui.Pick("正在转写 · Esc 取消","Transcribing · Esc to cancel"));
                 try {
-                    var result=await Transcription.Send(dest,data,profiles.Options.Recognition,token);
+                    var result=await Transcription.Send(dest,data,lang,token);
                     token.ThrowIfCancellationRequested();
-                    PutDictation(result);
+                    if(book==profiles && lang==profiles.Options.Recognition && dest.Same(profiles.Dictation()))PutDictation(result);
                 } catch(OperationCanceledException){} catch(Exception e){Error(e);}
                 finally {Finish();}
             } finally {Array.Clear(data,0,data.Length);}

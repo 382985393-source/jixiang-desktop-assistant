@@ -1,6 +1,6 @@
 # 即象桌面助手 · Jixiang Desktop Assistant
 
-**Windows x64 · 1.0.0-rc.1 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
+**Windows x64 · 1.0.0-rc.2 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
 
 [Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
 
@@ -12,7 +12,7 @@
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
-## Build 1.0.0-rc.1 from source
+## Build 1.0.0-rc.2 from source
 
 Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 
@@ -27,10 +27,14 @@ The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified
 
 1. **Check speech.** Select a language and engine under **Speech & devices**. **Run sample** uses local synthesis. **Test mic · 5 s** opens the microphone. Stop and clear, change focus or close the dialog to discard the trial. If the check fails, type or check the [optional files](docs/Offline.md). A successful decode can still contain errors.
 2. **Guide in place.** Under **Speech & devices → Shortcut**, opt into Ctrl + Alt + J, K or L. Apply and return to the target. Numbers mode uses no microphone. In spoken guidance ask “Where is Filter?” Press again to finish or switch windows to cancel. Audio stays local and stops after 10 seconds. Review duplicate numbers yourself. F8 remains available inside the assistant on conflict.
-3. **Review dictation.** Both local and model dictation go to **Draft**. The latest draft stays in memory until replaced, discarded or closed with the app. Edit, restore, copy explicitly or discard. **Use as command** moves text into the command editor for a separate preview.
+3. **Review dictation.** Both local and model dictation go to **Draft**. Choose **Mini bar → Draft only** for a separate local session. Start recording explicitly or type. No window inspection or model call is required. **Previous** swaps the two most recent drafts in memory. Review numbers, names and negation. Select an individual change to undo it, or restore the original. Both drafts clear on exit. **Use as command** moves text into the command editor for a separate preview.
 4. **Try a guarded write.** Enter a short test draft and choose **Use current draft** as the shortcut mode. Focus a labelled, blank, standard single-line Windows Edit field. Press your shortcut and check the app, field and entire text. Ctrl + Alt + Enter confirms one write of up to 120 ordinary characters. Nothing is submitted automatically. If review is required, inspect the field before continuing. If unsupported, use **Copy only** and proceed manually. Whole-field replacement still uses the original preview path.
 5. **Correct a choice.** Within 30 seconds of seeing duplicate candidates, say “wait, the second one” or “use the second one” and preview again. Only the first four choices in the current set can be corrected this way. Refresh after a window change. Under **Glossary**, add `Mayple=Maple` for dictation only. Commands and service destinations stay unchanged.
 6. **Reuse verified steps.** Check two items in practice mode. Under **Routines**, choose 2–4 consecutive verified actions from the dropdown, name the routine and add it. **Dry run** only reads. Satisfied steps are skipped. A missing, ambiguous or reordered target blocks the whole routine. Apply to keep changes.
+
+7. **Follow a guide.** Reset the practice list, choose **Guide me** and **Show steps**. Check Photos yourself, then choose **Check step**. Repeat for Subtitles. Only toggles, selections, expand and collapse have verifiable states. **I'll do it** drops permissions and keeps instructions. **Stop** clears the session. Use the control list to filter names and sections without changing numbers.
+8. **Personalize.** In Routines select a verified sequence, check **Pin to mini bar**, enter a phrase such as `morning plan` with English recognition, then choose **Update routine** and **Apply**. The pin opens guidance. A personal phrase requests a preview. Numbers, command words, some homophones and duplicates are rejected. Change the recognition language to disable a phrase in the other language. After a failed dry run pick a replacement, name the copy and recheck. The original stays available. A copy needs a new verified sequence to pin it.
+9. **Optional browser pilot.** See the [Page guide instructions](docs/Pilot.md). The desktop app has no extension dependency.
 
 See [compatibility and test coverage](docs/Checks.md). In-place modes are experimental. If a window is unsupported, select it manually and use the control list or snapshot guide.
 
@@ -84,7 +88,7 @@ Choose **Model settings** to connect a local model or your own service. Basic co
 
 Use HTTPS outside numeric loopback (`127.0.0.1` or `[::1]`). Omit credentials, query strings and fragments from URLs. For a custom base path, include its version or a trailing slash. Verify the final destination at every prompt. Catalog retrieval stops after six pages or 1,500 IDs. Actual model capabilities and access vary.
 
-**Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or a standard request finishes. In guide mode the image remains until you clear it, exit or refresh. A reply can produce a preview or a text answer. External steps require confirmation.
+**Ask model** shows the recipient, task and control metadata before sending. **Capture window** attaches an image. Returning to the list keeps the image attached until you choose **Clear image** or a standard request finishes. Guide mode disables new captures and model requests. You can still inspect an earlier image until it clears. A reply can produce a preview or a text answer. External steps require confirmation.
 
 **F8** uses local recognition. With a transcription profile assigned, **AI dictation** records up to 15 seconds in memory. Finish recording to review the duration and recipient. Sending requires a separate confirmation. Esc or focus loss during recording discards the clip. Transcription only updates the session draft. A service can retain data or charge fees, including through a local relay.
 

@@ -21,6 +21,10 @@ namespace Jixiang
         public readonly Uri Address, Catalog;
         public readonly string Model, Key;
         public readonly Protocol Mode;
+        internal bool Same(Service other) {
+            return other!=null && other.Address.AbsoluteUri==Address.AbsoluteUri && other.Mode==Mode &&
+                other.Model==Model && other.Key==Key;
+        }
         public bool Native {get{return Mode==Protocol.Ollama;}}
         public Service(string endpoint,string model,string key,bool native)
             :this(endpoint,model,key,native?Protocol.Ollama:Protocol.Chat,false,false) {}

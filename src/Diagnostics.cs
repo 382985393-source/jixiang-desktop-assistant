@@ -145,6 +145,9 @@ namespace Jixiang
                 var dest=editing.Resolve();
                 var challenge=Challenge.Create(type,Book.Options.Recognition);
                 if(challenge.Confirm(View,dest).ShowDialog()!=true){Info(Ui.T("已取消，未发送。"));return;}
+                if(editing==null || !dest.Same(editing.Resolve()) || challenge.Language!=Book.Options.Recognition) {
+                    Info(Ui.Pick("配置已改变，请重新核对。","Settings changed. Review again."));return;
+                }
                 var cts=pending=new CancellationTokenSource();
                 cts.CancelAfter(40000);
                 fields.IsEnabled=remember.IsEnabled=Btn("Save").IsEnabled=false;

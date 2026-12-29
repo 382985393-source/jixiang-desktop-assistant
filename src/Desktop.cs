@@ -51,7 +51,7 @@ namespace Jixiang
             return PrivateApp.IsMatch(app)||PrivateTitle.IsMatch(title)||String.IsNullOrWhiteSpace(title)||
                 Regex.IsMatch(title,@"[\p{Cc}\p{Cf}]")||title.Length>360;
         }
-        public static Target Inspect(IntPtr h) {
+        public static Target Inspect(IntPtr h,bool reportBlock=false) {
             int pid,cloaked;
             if(h==IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h) || !IsWindowEnabled(h) ||
                GetWindowThreadProcessId(h,out pid)==0 || pid<=0 || pid==Self ||
@@ -59,7 +59,11 @@ namespace Jixiang
             var name=new StringBuilder(400);
             if (GetWindowText(h,name,name.Capacity)<1 || name.ToString()=="Program Manager") return null;
             using (var p=Process.GetProcessById(pid)) {
-                if (p.HasExited || Excluded(p.ProcessName,name.ToString())) return null;
+                if(p.HasExited)return null;
+                if(Excluded(p.ProcessName,name.ToString())){
+                    if(reportBlock && (PrivateApp.IsMatch(p.ProcessName)||PrivateTitle.IsMatch(name.ToString())))throw Eligibility.Stop(AccessKind.Blocked);
+                    return null;
+                }
                 return new Target{Window=h,Pid=pid,Title=name.ToString(),App=p.ProcessName,Started=p.StartTime.ToFileTimeUtc()};
             }
         }
@@ -129,7 +133,7 @@ namespace Jixiang
                 target=t;window=box;cancel=token;
                 Frame.Area=box;Frame.Width=(int)box.Width; Frame.Height=(int)box.Height;
             }
-            public void Walk(AutomationElement parent,int depth) {
+            public void Walk(AutomationElement parent,int depth,string region=null) {
                 if (depth>28) {Frame.Partial=true;return;}
                 cancel.ThrowIfCancellationRequested();
                 for (var e=walker.GetFirstChild(parent);e!=null;e=walker.GetNextSibling(e)) {
@@ -147,11 +151,17 @@ namespace Jixiang
                         b.Intersect(window);
                         b.Offset(-window.Left,-window.Top);
                         var item=Describe(e,b);
-                        if(item!=null) Frame.Add(item);
+                        if(item!=null){item.Region=region;Frame.Add(item);}
                         if ((a.ControlType==ControlType.Edit || a.ControlType==ControlType.Document) &&
                             !String.IsNullOrWhiteSpace(a.Name) && Rules.Protected(a.Name)) Sensitive=true;
                     }
-                    Walk(e,depth+1);
+                    var section=region;
+                    if(a.ControlType==ControlType.Group || a.ControlType==ControlType.ToolBar || a.ControlType==ControlType.TabItem) {
+                        string title=a.Name;
+                        if(!String.IsNullOrWhiteSpace(title) && title.Length<=32 && !Rules.Protected(title) &&
+                           Regex.IsMatch(title,@"\A[\p{L} _-]+\z"))section=title.Trim();
+                    }
+                    Walk(e,depth+1,section);
                 }
             }
         }

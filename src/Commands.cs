@@ -20,6 +20,8 @@ namespace Jixiang
     {
         public int Id;
         public string Key, Label, Kind;
+        internal string Region;
+        public string Location {get{return "#"+Id+"  "+Label+" · "+Caption+(String.IsNullOrEmpty(Region)?"":" · "+Region);}}
         public bool? Checked, Selected;
         public string Role {get{return Kind=="expand" || Kind=="collapse"?"branch":Kind;}}
         public System.Windows.Rect Bounds;
@@ -34,7 +36,7 @@ namespace Jixiang
         }
         public string Identity { get { return Role+"\n"+Key+"\n"+Label; } }
         public string Number { get {return Id.ToString("00",CultureInfo.InvariantCulture);} }
-        public string Name { get { return Label; } }
+        public string Name { get { return String.IsNullOrEmpty(Region)?Label:Label+" · "+Region; } }
         public string Type { get { return Caption; } }
     }
 
@@ -50,11 +52,11 @@ namespace Jixiang
             if (id < 1 || id > Items.Count) throw new Notice(Ui.T("编号已失效，请重新读取窗口。"));
             return Items[id-1];
         }
-        public Item Resolve(Step step) {
+        public Item Resolve(Step step,bool observing=false) {
             var same=Items.Where(i=>i.Identity==step.Identity).ToList();
             if (same.Count!=1 || same[0].Id!=step.Id || same[0].Selected!=step.WasSelected || same[0].Checked!=step.WasChecked)
                 throw new Notice(Ui.T("目标或勾选状态已变化。请检查窗口后重新预览。"));
-            Rules.Allow(same[0],step.Verb,step.Value);
+            Rules.Allow(same[0],step.Verb,step.Value,observing);
             return same[0];
         }
     }
@@ -65,8 +67,8 @@ namespace Jixiang
         public readonly bool? WasChecked, WasSelected;
         public readonly string Role;
         public readonly int Id;
-        public Step(Item item,string verb,string value="") {
-            Rules.Allow(item,verb,value);
+        public Step(Item item,string verb,string value="",bool observing=false) {
+            Rules.Allow(item,verb,value,observing);
             Verb=verb; Value=value; Identity=item.Identity; Label=item.Label;
             WasChecked=item.Checked; WasSelected=item.Selected; Role=item.Role; Id=item.Id;
         }
@@ -91,8 +93,9 @@ namespace Jixiang
             return Dangerous.IsMatch(n) || Dangerous.IsMatch(joined) ||
                 Regex.IsMatch(joined,@"\d{12,}|https?:|file:|@|^javascript:");
         }
-        public static void Allow(Item item,string op,string text) {
+        public static void Allow(Item item,string op,string text,bool observing=false) {
             if (Protected(item.Label)) throw new Notice(Ui.T("此控件可能涉及敏感操作，请手动处理。"));
+            if(observing && text=="" && item.Role=="branch" && (op=="expand" || op=="collapse"))return;
             if (!item.Actions.Split('|').Contains(op) || String.IsNullOrEmpty(op))
                 throw new Notice(Ui.T("控件不支持这项操作。"));
             if (op=="write") {
@@ -100,6 +103,7 @@ namespace Jixiang
                     Regex.IsMatch(text,@"(?i)^\s*(javascript:|data:|file:|ms-[a-z]+:)|密码|验证码|私钥|password|otp\b|api[_ -]?key|\d{12,}"))
                     throw new Notice(Ui.T("请使用 1 至 320 个普通字符，敏感内容请手动输入。"));
             } else if (text!="") throw new Notice(Ui.T("操作包含多余参数，已拦截。"));
+            if(observing)return;
             if ((op=="select" && item.Selected==true) || (op=="check" && item.Checked==true) || (op=="uncheck" && item.Checked==false))
                 throw new Notice(Ui.T("目标已是指定状态，无需切换。"));
         }
@@ -143,7 +147,7 @@ namespace Jixiang
         static readonly string[] Cardinal={"one","two","three","four","five","six","seven","eight","nine","ten"};
         static readonly string[] Ordinal={"first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"};
         internal static string SpokenNumber(int id,bool ordinal) {return (ordinal?Ordinal:Cardinal)[id-1];}
-        static Item Find(Frame f,string target,string op) {
+        static Item Find(Frame f,string target,string op,bool observing=false) {
             string key=Norm(target.Trim(' ','“','”','「','」','"'));
             var m=Regex.Match(key,@"^(?:第|编号|#)?([0-9一二三四五六七八九十]{1,3})(?:号|个)?$");
             if (m.Success) {
@@ -168,12 +172,12 @@ namespace Jixiang
                     return f.ById(j+1);
                 }
             }
-            var opts=f.Items.Where(i=>i.Actions.Split('|').Contains(op) && (key=="" || Norm(i.Label)==key)).ToArray();
+            var opts=f.Items.Where(i=>(i.Actions.Split('|').Contains(op) || (observing && i.Role=="branch" && (op=="expand" || op=="collapse"))) && (key=="" || Norm(i.Label)==key)).ToArray();
             if (opts.Length>1) throw new Ambiguous(opts,op);
             if (opts.Length!=1) throw new Notice(Ui.T("没有匹配控件，请核对名称、编号和动作。"));
             return opts[0];
         }
-        static Step ParseOne(Frame f,string line) {
+        static Step ParseOne(Frame f,string line,bool observing) {
             line=line.Trim().TrimEnd('。','！').Trim();
             var m=Input.Match(line);
             if (m.Success) return new Step(Find(f,m.Groups[1].Value,"write"),"write",m.Groups[2].Value.Trim());
@@ -198,13 +202,13 @@ namespace Jixiang
             }
             string arg=m.Groups[2].Value;
             if (arg=="" && op!="up" && op!="down") throw new Notice(Ui.T("请指定名称或编号。"));
-            return new Step(Find(f,arg,op),op);
+            return new Step(Find(f,arg,op,observing),op,"",observing);
         }
-        public static List<Step> Parse(Frame f,string text) {
+        public static List<Step> Parse(Frame f,string text,bool observing=false) {
             if (String.IsNullOrWhiteSpace(text)||text.Length>650) throw new Notice(Ui.T("指令长度为 1 至 650 个字符。"));
             string[] lines=Regex.Split(text,@"\s*(?:[；;\r\n]+|[，,]?\s*然后(?:再)?|[，,]再|\s+then\s+)\s*", RegexOptions.IgnoreCase);
             if (lines.Length>6) throw new Notice(Ui.T("一次最多执行 6 步。"));
-            var result=lines.Select(line=>ParseOne(f,line)).ToList();
+            var result=lines.Select(line=>ParseOne(f,line,observing)).ToList();
             CheckPlan(result);
             return result;
         }

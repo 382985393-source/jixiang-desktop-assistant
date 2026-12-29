@@ -14,7 +14,16 @@ namespace Jixiang
         Overlay overlay;
         AudioClip quickMic;
         Attempt writing;
-        bool armed;
+        bool armed,checkingHints;
+        DateTime nextCheck;
+        async void MonitorHints() {
+            if(quick==null || checkingHints || front==null || overlay==null || DateTime.UtcNow<nextCheck ||
+               profiles.Options.QuickMode>1)return;
+            checkingHints=true;var source=quick;var active=front;var ct=source.Token;
+            try {await Limited(()=>{active.Revalidate(ct);return true;},source);}
+            catch(Exception){if(quick==source)EndQuick(Desktop.Changed().Message);}
+            finally {checkingHints=false;nextCheck=DateTime.UtcNow.AddMilliseconds(1100);}
+        }
         CancellationTokenSource quick;
         DateTime deadline;
         readonly DispatcherTimer guard=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
@@ -28,6 +37,7 @@ namespace Jixiang
             guard.Tick+=(s,e)=>{
                 if(quick==null)return;
                 if(front==null || !front.Current()){EndQuick(Desktop.Changed().Message);return;}
+                MonitorHints();
                 if(DateTime.UtcNow>=deadline) {
                     if(quickMic!=null)FinishQuick();else EndQuick(null);
                 }
@@ -45,7 +55,7 @@ namespace Jixiang
         void EndQuick(string message) {
             if(quick==null)return;
             var stop=quick;quick=null;guard.Stop();
-            if(writing!=null){writing.Stop();if(writing.Sent)message=CheckWrite;}
+            if(writing!=null){writing.Stop();if(writing.Sent){message=CheckWrite;draftText.State=DraftState.Review;}}
             stop.Cancel();stop.Dispose();
             if(shortcut!=null)shortcut.Disarm();
             armed=false;front=null;writing=null;
@@ -65,7 +75,7 @@ namespace Jixiang
                 else if(!confirm)EndQuick(null);
                 return;
             }
-            if(confirm || closed || busy || preparing || speech!=null || !View.IsEnabled || View.IsActive)return;
+            if(confirm || draftOpen || closed || busy || preparing || speech!=null || !View.IsEnabled || View.IsActive)return;
             var prefs=profiles.Options;
             int mode=prefs.QuickMode;
             if(mode==3 && !draftText.HasText){Status(Q("请先在「草稿」中输入文字。","Enter text in Draft first."));return;}
@@ -92,7 +102,7 @@ namespace Jixiang
                     return;
                 }
                 if(!ready)throw new Notice(VoiceCheck.Readiness(prefs.Engine,prefs.Recognition,false));
-                ShowQuick(Q("本地收音 · 再按结束，切窗取消","Listening locally · Press again to finish, switch windows to cancel")+
+                ShowQuick((mode==2?Eligibility.Describe(AccessKind.Blank)+"\n":"")+Q("本地收音 · 再按结束，切窗取消","Listening locally · Press again to finish, switch windows to cancel")+
                     (mode==1 && tips!=""?"\n"+tips:""),mode==1?frame.Items.AsEnumerable():new[]{active.Field},10);
                 if(!active.Current())throw Desktop.Changed();
                 quickMic=new AudioClip(10);
@@ -109,12 +119,15 @@ namespace Jixiang
                 var result=await Task.Run(()=>VoiceCheck.Decode(engine,language,audio,ct,new SpeechTime(),prefs.QuickMode==1?frame:null),ct);
                 ct.ThrowIfCancellationRequested();if(!active.Current())throw Desktop.Changed();
                 if(prefs.QuickMode==1) {
+                    await Limited(()=>{active.Revalidate(ct);return true;},source);ct.ThrowIfCancellationRequested();
                     var matches=Hints.Locate(frame,result);
                     if(matches.Length==0){EndQuick(Q("已停止或没有匹配项。","Stopped or no matching control."));return;}
                     var title=matches.Length==1?"#"+matches[0].Id+"   "+matches[0].Label:Q("多个候选，请按编号自行选择","Several matches. Choose by number manually.");
                     ShowQuick(Q("只读 · ","Read only · ")+title,matches,12);
                 } else {
-                    draftText.Set(prefs,result);DraftStatus();OfferDraft();
+                    draftText.Set(prefs,result);DraftStatus();
+                    if(!await Limited(()=>active.Match(ct).Current.Value=="",source))throw Desktop.Changed();
+                    ct.ThrowIfCancellationRequested();OfferDraft();
                 }
             }catch(Exception ex){if(quick==source)EndQuick(ex is Notice?ex.Message:Desktop.Changed().Message);}
             finally{if(audio!=null)Array.Clear(audio,0,audio.Length);}
@@ -123,7 +136,7 @@ namespace Jixiang
             string text=draftText.Text;
             Rules.Allow(front.Field,"write",text);
             if(text.Length>120)throw new Notice(Q("超过 120 个字符，请从草稿中手动复制。","Over 120 characters. Copy manually from Draft."));
-            ShowQuick(front.Field.Label+"   #"+front.Field.Id+"\n“"+text+"”\n"+
+            ShowQuick(Eligibility.Describe(AccessKind.Blank)+"\n"+front.Field.Label+"   #"+front.Field.Id+"\n“"+text+"”\n"+
                 Q("Ctrl + Alt + Enter 写入一次 · 切窗取消","Ctrl + Alt + Enter to write once · Switch windows to cancel"),
                 new[]{front.Field},20);
             if(!shortcut.Arm())throw new Notice(Q("确认键被占用，草稿已保留。","Confirmation shortcut busy. Draft retained."));
@@ -142,7 +155,7 @@ namespace Jixiang
                 ct.ThrowIfCancellationRequested();
                 if(!exact || !active.Current())throw Desktop.Changed();
                 writing=null;
-                var result=Q("已验证 · 原框文字一致","Verified · Original field matches");
+                var result=Q("已写入 · 原框文字一致","Written · Original field matches");draftText.State=DraftState.Written;
                 Status(result);
                 ShowQuick(result,new[]{active.Field},3);
             } catch(Exception){if(quick==source)EndQuick(ticket.Sent?CheckWrite:Q("未写入，草稿已保留。","No write sent. Draft retained."));}

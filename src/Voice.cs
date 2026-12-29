@@ -87,7 +87,8 @@ namespace Jixiang
                     var names=prefs==null?Enumerable.Empty<string>():prefs.Routines
                         .Where(recipe=>recipe.Name.All(c=>Char.IsLetterOrDigit(c)||c==' '))
                         .Select(recipe=>(lang=="zh"?"流程":"routine ")+recipe.Name);
-                    var phrases=Phrases(frame,lang=="zh").Concat(Hints.FindPhrases(frame,lang=="zh")).Concat(names).Distinct().ToArray();
+                    var phrases=Phrases(frame,lang=="zh").Concat(Hints.FindPhrases(frame,lang=="zh")).Concat(names)
+                        .Concat(prefs==null?Enumerable.Empty<string>():prefs.Routines.Where(x=>x.AliasLanguage==lang && !String.IsNullOrEmpty(x.Alias)).Select(x=>x.Alias)).Distinct().ToArray();
                     var grammar=new GrammarBuilder{Culture=r.Culture};
                     grammar.Append(new Choices(phrases));
                     engine.LoadGrammar(new Grammar(grammar));

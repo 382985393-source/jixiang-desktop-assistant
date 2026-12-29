@@ -6,7 +6,7 @@ Run `build.cmd out test` from the source root on an interactive Windows x64 desk
 
 在 Windows x64 桌面从源码根目录运行 `build.cmd out test`，仅使用虚构数据。测试窗口在单独进程运行，完成后关闭。SKIP 表示缺少对应组件。[额外语音包](Offline.md)可选。
 
-| Surface / 对象 | Language / 语言 | Evidence for 1.0.0-rc.1 / 证据 | Limits / 边界 |
+| Surface / 对象 | Language / 语言 | Evidence for 1.0.0-rc.2 / 证据 | Limits / 边界 |
 | --- | --- | --- | --- |
 | WPF practice / 练习 | 中文 · English | Preview, guide, undo, mini bar and routines / 预览、指引、还原、悬浮条、流程 | Automated UI / 自动界面测试 |
 | WPF fixture / 隔离窗口 | 中文 · English | Real UI Automation for input, button, toggle, tab and expansion / 真实控件接口 | Synthetic data only / 仅虚构数据 |
@@ -25,15 +25,40 @@ Windows 11 build 26300, one display, 168 DPI (175%). The assistant ran in both l
 
 Windows 11 内部版本 26300，单屏，168 DPI（175%），已安装中文输入法。中英文入口分别对三种真实应用各读取两次。6 组只读对照均稳定，未截图、未写入。这 6 组样本中，符合快捷写入条件的原生单行框为 **0 组**。未在这些窗口完成前台快捷键全程、输入法组词或真人语音验收。
 
-The local suite passed 457 automated checks and skipped two Windows English speech checks. Six separate corrupt-pack checks passed. For the fixed synthesized phrases, normalized exact matches were 4/4 for SenseVoice, 2/4 for Whisper tiny and 1/2 for Windows Chinese. One Whisper difference involved character variants. These counts measure this sample only. Run `out\Checks.exe --bench` after building tests and installing optional packs to compare six independent loads with a six-stream in-memory batch. Timings include verification, loading, decoding, rendering and process working set. Normal recognition releases each recognizer after use.
+The local suite passed 507 automated checks and skipped two Windows English speech checks. Six separate corrupt-pack checks passed. For the fixed synthesized phrases, normalized exact matches were 4/4 for SenseVoice, 2/4 for Whisper tiny and 1/2 for Windows Chinese. One Whisper difference involved character variants. These counts measure this sample only. Run `out\Checks.exe --bench` after building tests and installing optional packs to compare six independent loads with a six-stream in-memory batch. Timings include verification, loading, decoding, rendering and process working set. Normal recognition releases each recognizer after use.
 
-本机自动检查通过 457 项，跳过两项 Windows 系统英文语音检查。另有 6 项损坏包检查通过。合成短句忽略大小写、标点和空白后，SenseVoice 逐句一致 4/4，Whisper tiny 2/4，Windows 中文 1/2。Whisper 其中一项差异为繁简字。小样本不代表真人准确率。构建测试并选装语音包后可运行 `out\Checks.exe --bench`，比较逐次加载六轮和校验后单次加载六轮，记录校验、加载、推理、渲染和工作集。正式识别仍逐次释放识别器。
+本机自动检查通过 507 项，跳过两项 Windows 系统英文语音检查。另有 6 项损坏包检查通过。合成短句忽略大小写、标点和空白后，SenseVoice 逐句一致 4/4，Whisper tiny 2/4，Windows 中文 1/2。Whisper 其中一项差异为繁简字。小样本不代表真人准确率。构建测试并选装语音包后可运行 `out\Checks.exe --bench`，比较逐次加载六轮和校验后单次加载六轮，记录校验、加载、推理、渲染和工作集。正式识别仍逐次释放识别器。
+
+### Separate checks · 独立检查
+
+The clean build without packs passed 495 checks. One earlier test saw a failed immediate readback. The final build only rechecks an empty read, up to four more times. No action is sent again. A different nonempty value needs review. All final native-field checks passed.
+
+无包构建通过 495 项。较早一次测试中，即时读回未通过。最终版仅在读到空值时最多额外核对四次，不再写入。非空内容不符时立即提示待核对。最终原生框检查均通过。
+
+`out\Checks.exe --paired` alternates order across 30 pairs for each engine and language, using one synthesized sentence per language. For sentence two, sum verification, load, decode and a WPF render. In the shared arm the second stream skips verification and load while files stay locked. P95 is the nearest rank. Numbers exclude human pauses and microphone capture. A timer resolution of one millisecond can yield zero for display. The repeated Chinese Whisper difference was 藍 vs 蓝. These figures cannot establish conversational accuracy or production latency.
+
+`out\Checks.exe --paired` 按引擎和语言各交替运行 30 对，每种语言固定一句合成语音。第二句统计校验、加载、推理和 WPF 渲染之和。复用组文件保持锁定，第二次创建新流并省去前两项。P95 取最近秩，不含人声停顿和收音。毫秒精度下渲染可能计为 0。Whisper 中文样句反复出现「藍／蓝」差异。不能据此推算真人对话准确率或正常运行时延迟。
+
+| Engine / 引擎 | Reload / 重载 P95 ms | Reuse / 复用 P95 ms | Reduction / 降幅 | Exact / 一致 |
+|---|---:|---:|---:|---:|
+| SenseVoice · zh | 2078 | 258 | 87.6% | 30/30 → 30/30 |
+| Whisper tiny · zh | 932 | 268 | 71.2% | 0/30 → 0/30 |
+| SenseVoice · en | 1982 | 197 | 90.1% | 30/30 → 30/30 |
+| Whisper tiny · en | 874 | 223 | 74.5% | 30/30 → 30/30 |
+
+`out\Checks.exe --idle` checks model file release after cancellation, completion, engine changes and 30 seconds idle. The app releases each recognizer after use. The runtime DLLs stay loaded until exit.
+
+`out\Checks.exe --idle` 核对取消、完成、切换引擎以及空闲 30 秒后的模型文件释放。正式程序每次用完释放识别器，运行库随进程退出卸载。
+
+The separate [browser pilot](Pilot.md) ran on isolated Edge and Chrome with simulated extension messaging. Each browser covered ten label pairs per language. All 40 synthetic locations matched. Tests also exercised popup language, filtering, invalidation, password blocks, hidden controls and no form changes. Edge registered the unpacked extension. Chrome registration, real toolbar grants, removal and participant timings remain unverified. Keep the desktop path as default until each group shows no loss in success, no wrong targets and at least a 20% lower median time.
+
+独立[浏览器试点](Pilot.md)在隔离的 Edge、Chrome 中使用模拟扩展通信。每浏览器每语种各 10 对，40 对合成目标位置一致。另测弹窗切换语言、筛选、失效清除、密码页拦截、隐藏控件及表单不变。Edge 测试配置登记了扩展，Chrome 登记、真实工具栏授权、卸载和真人计时未证实。各组成功率不降、无错目标且中位用时下降至少 20% 前，继续默认使用桌面端。
 
 ### First-use protocol · 首次使用试验
 
-No first-time users were observed in either language. With consent, compare an earlier build and this candidate in separate folders using fictional data. Alternate build order. Ask participants to locate the correct version, preview a command, correct a choice, examine a draft, run a routine check and stop. Record each task separately. Count unavailable features separately from errors. Stop immediately on an unintended target, repeat dispatch or unexplained outbound transfer.
+No first-time users were observed in either language. Plan eight consenting participants per language. Compare an earlier build and this candidate in separate folders using fictional data. Alternate build order. Ask participants to locate the correct version, preview a command, correct a choice, examine a draft, run a routine check and stop. Record each task separately. Count unavailable features separately from errors. Stop immediately on an unintended target, repeat dispatch or unexplained outbound transfer.
 
-中英文新手实测均为 0 人。经同意后，分别用独立目录中的旧版和本候选版，交替版本顺序，仅使用虚构内容。任务包括辨认版本、预览、改口、核对草稿、试匹配和停止。逐任务记录，版本不支持与操作错误分列。若出现目标错误、重复发出或未经同意外传，立即停止该项。
+中英文新手实测均为 0 人。每种语言计划招募 8 名同意参与的用户。分别用独立目录中的旧版和本候选版，交替版本顺序，仅使用虚构内容。任务包括辨认版本、预览、改口、核对草稿、试匹配和停止。逐任务记录，版本不支持与操作错误分列。若出现目标错误、重复发出或未经同意外传，立即停止该项。
 
 | Language / 语言 | Build / 版本 | Task / 任务 | Seconds / 秒 | Help / 求助 | Errors / 错误 | Outcome / 结果 | Cause / 原因 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

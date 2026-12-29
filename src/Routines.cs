@@ -21,6 +21,15 @@ namespace Jixiang
         public string Name {get;set;}
         public string Application {get;set;}
         public List<RecipePart> Parts {get;set;}
+        public bool VerifiedSource {get;set;}
+        public bool Pinned {get;set;}
+        public string Alias {get;set;}
+        public string AliasLanguage {get;set;}
+        public Recipe Copy() {
+            var copy=(Recipe)MemberwiseClone();
+            copy.Parts=Parts.Select(p=>new RecipePart{Role=p.Role,Action=p.Action,Match=p.Match,Direction=p.Direction}).ToList();
+            return copy;
+        }
         public override string ToString(){return Name;}
         static string Fingerprint(string value) {
             using(var hash=SHA256.Create())
@@ -42,6 +51,8 @@ namespace Jixiang
             "流程需要 2 至 4 个唯一的勾选、选择或展开收起目标。请检查名称和窗口。",
             "Use 2–4 unique toggles, selections or expansions. Check names and window."));}
         public void Validate() {
+            if(Pinned && !VerifiedSource)throw Bad();
+            if(!String.IsNullOrEmpty(Alias))Aliases.Check(Alias,AliasLanguage);
             if(String.IsNullOrWhiteSpace(Name)||Name.Length>36||Rules.Protected(Name)||Voice.StopWord(Name)
                 || Application==null||Application.Length!=44 || Parts==null|| Parts.Count<2||Parts.Count>4)throw Bad();
             if(Parts.Any(p=>p==null || p.Match==null || p.Match.Length!=44 || !Attempt.Observable(p.Action) ||
@@ -52,7 +63,7 @@ namespace Jixiang
         public static Recipe Create(string name,Target t,Frame frame,List<Step> steps,bool verified=false) {
             if(steps==null||frame.Partial||steps.Count<2||steps.Count>4)throw Bad();
             Commands.CheckPlan(steps);
-            var r=new Recipe{Name=name.Trim(),Application=App(t),Parts=new List<RecipePart>()};
+            var r=new Recipe{Name=name.Trim(),VerifiedSource=verified,Application=App(t),Parts=new List<RecipePart>()};
             int previous=0;
             foreach(var step in steps) {
                 if(!Attempt.Observable(step.Verb))throw Bad();
@@ -66,7 +77,7 @@ namespace Jixiang
             }
             r.Validate();return r;
         }
-        internal List<Step> Inspect(Target t,Frame frame,IList<string> lines) {
+        internal List<Step> Inspect(Target t,Frame frame,IList<string> lines,List<int> failures=null) {
             Validate();
             var result=new List<Step>();int previous=0;bool blocked=false;
             bool invalid=App(t)!=Application || frame.Partial;
@@ -82,7 +93,10 @@ namespace Jixiang
                 else if((item.Kind=="check"&&!item.Checked.HasValue)||(item.Kind=="select"&&!item.Selected.HasValue))
                     issue=Ui.Pick("状态未知","Unknown state");
                 string state=issue;
-                if(issue!=null)blocked=true;
+                if(issue!=null) {
+                    blocked=true;
+                    if(!invalid && failures!=null)failures.Add(lines.Count);
+                }
                 else if((p.Action=="check" && item.Checked==true) || (p.Action=="uncheck" && item.Checked==false) ||
                    (p.Action=="select" && item.Selected==true) || (p.Action=="expand" && item.Kind=="collapse") ||
                    (p.Action=="collapse" && item.Kind=="expand"))state=Ui.Pick("已满足","Satisfied");
@@ -95,6 +109,17 @@ namespace Jixiang
             }
             if(blocked)return null;
             if(result.Count!=0)Commands.CheckPlan(result);
+            return result;
+        }
+        internal Recipe Repair(string name,Target t,Frame frame,int index,Item replacement) {
+            var failed=new List<int>();
+            if(Inspect(t,frame,new List<string>(),failed)!=null || !failed.Contains(index) ||
+                !frame.Items.Contains(replacement) || replacement.Role!=Parts[index].Role || Rules.Protected(replacement.Label))throw Bad();
+            var result=Copy();result.Name=name.Trim();result.Pinned=result.VerifiedSource=false;
+            result.Alias=result.AliasLanguage=null;
+            result.Parts[index].Match=Match(t,replacement);
+            if(result.Parts[index].Match==Parts[index].Match || String.Equals(result.Name,Name,StringComparison.OrdinalIgnoreCase))throw Bad();
+            result.Bind(t,frame);
             return result;
         }
         public List<Step> Bind(Target t,Frame frame) {
@@ -136,7 +161,7 @@ namespace Jixiang
         public Preferences() {Language="auto";Words="";Exclusions="";Routines=new List<Recipe>();}
         public string Recognition {get{return Language=="auto"?(Ui.English?"en":"zh"):Language;}}
         public Preferences Copy() {
-            var p=(Preferences)MemberwiseClone();p.Routines=Routines.ToList();return p;
+            var p=(Preferences)MemberwiseClone();p.Routines=Routines.Select(r=>r.Copy()).ToList();return p;
         }
         public bool Excludes(string app) {
             return Exclusions.Split(new[]{',','\r','\n','，'},StringSplitOptions.RemoveEmptyEntries)
@@ -148,6 +173,7 @@ namespace Jixiang
                 Routines.Any(r=>r==null) || Routines.Select(r=>r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Routines.Count)
                 throw new Notice(Ui.Pick("最多 20 个流程，名称不可重复。","Up to 20 routines with unique names."));
             foreach(var r in Routines)r.Validate();
+            Aliases.Validate(Routines);
             if(Exclusions==null||Exclusions.Length>600 || Regex.IsMatch(Exclusions,@"[\\/:*?\p{Cf}]"))
                 throw new Notice(Ui.Pick("仅填应用程序名，用逗号分隔。","Enter app names separated by commas."));
             Dictionary();

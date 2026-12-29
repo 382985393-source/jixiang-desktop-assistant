@@ -107,7 +107,8 @@ namespace Jixiang
                 Ui.Pick("未识别到有效语音，请重试。","No usable speech. Please try again."));
             return value;
         }
-        public static string Recognize(int kind,string language,byte[] wav,CancellationToken token,SpeechTime stats=null,int rounds=1) {
+        internal static bool Reusable(long elapsed){return elapsed>=0 && elapsed<30000;}
+        public static string Recognize(int kind,string language,byte[] wav,CancellationToken token,SpeechTime stats=null,int rounds=1,Action<int,string> observed=null) {
             if(rounds<1||rounds>6)throw new ArgumentOutOfRangeException();
             var clock=System.Diagnostics.Stopwatch.StartNew();
             if((language!="zh" && language!="en")||wav==null||wav.Length<6444||wav.Length>480044||(wav.Length&1)!=0||
@@ -143,8 +144,9 @@ namespace Jixiang
                 if(recognizer==IntPtr.Zero)throw Missing();
                 try {
                     if(stats!=null)stats.Load=clock.ElapsedMilliseconds;
-                    string result=null;
+                    string result=null;var batch=System.Diagnostics.Stopwatch.StartNew();
                     for(int round=0;round<rounds;round++) {
+                    if(!Reusable(batch.ElapsedMilliseconds))throw new OperationCanceledException();
                     token.ThrowIfCancellationRequested();clock.Restart();
                     var stream=Function<Create>("CreateOfflineStream")(recognizer);
                     if(stream==IntPtr.Zero)throw Missing();
@@ -159,6 +161,8 @@ namespace Jixiang
                         finally{Function<Free>("DestroyOfflineStreamResultJson")(json);}
                     }finally{Function<Free>("DestroyOfflineStream")(stream);}
                         if(stats!=null)stats.Sample(clock.ElapsedMilliseconds);
+                        if(observed!=null)observed(round,result);
+                        token.ThrowIfCancellationRequested();
                     }
                     return result;
                 }finally{Function<Free>("DestroyOfflineRecognizer")(recognizer);}

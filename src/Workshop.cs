@@ -123,7 +123,8 @@ namespace Jixiang
             actions.Children.Add(Button(T("试匹配","Dry run"),DryRun));
             actions.Children.Add(Button(T("应用并预览","Apply and preview"),Preview,true));
             actions.Children.Add(Button(T("移除","Remove"),Remove));routines.Children.Add(actions);routines.Children.Add(MatchResult);
-            Saved.SelectionChanged+=(s,e)=>{if(matching!=null)matching.Cancel();MatchResult.Text="";};
+            Customize(routines);
+            Saved.SelectionChanged+=(s,e)=>{if(matching!=null)matching.Cancel();MatchResult.Text="";SelectedRoutine();};
             View.Closing+=(s,e)=>{if(matching!=null)matching.Cancel();};
             routines.Children.Add(Label(T("也可以输入「流程 名称」。每次重新匹配当前窗口，不保存输入内容或授权。","You can type “routine name”. Rechecks the current window. No typed values or permissions are saved."),13));
             var activity=Page(T("执行记录","History"));
@@ -174,7 +175,8 @@ namespace Jixiang
                 MatchResult.Text=T("正在读取…","Reading…");
                 var fresh=ReadFresh==null?frame:await ReadFresh(source);
                 ct.ThrowIfCancellationRequested();
-                var lines=new List<string>();var steps=entry.Inspect(target,fresh,lines);
+                var failed=new List<int>();var lines=new List<string>();var steps=entry.Inspect(target,fresh,lines,failed);
+                OfferRepair(fresh,failed);
                 MatchResult.Text=String.Join("\n",lines);
                 status.Text=steps==null?T("匹配被阻止，未执行。","Blocked. No actions sent."):
                     T("试匹配完成，未执行。","Dry run complete. No actions sent.");
@@ -190,6 +192,8 @@ namespace Jixiang
             try {Apply();} catch {Chosen=null;throw;}
         }
         internal void Apply() {
+            var selected=Saved.SelectedItem as Recipe;
+            if(selected!=null && ((pin.IsChecked==true)!=selected.Pinned || (selected.Alias??"")!=alias.Text.Trim()))UpdateShortcut();
             options.Engine=Engine.SelectedIndex;
             if(options.Engine>0 && !LocalSpeech.Present(options.Engine) && options.Engine!=OriginalEngine)
                 throw new Notice(T("未找到离线包，请安装或选择 Windows。","Install the offline pack or select Windows."));
@@ -207,7 +211,7 @@ namespace Jixiang
             if(busy||speech!=null||preparing)return;
             var ui=new Workshop(View,profiles,vault,target,current,index==0 && !needsReview?plan:null,receipts.ToArray(),page,recent);
             var selected=target;
-            ui.ReadFresh=c=>selected.Practice?Task.FromResult(PracticeFrame()):Limited(()=>Desktop.Read(selected,false,c.Token),c);
+            ui.ReadFresh=c=>selected.Practice?Task.FromResult(PracticeFrame()):Limited(()=>Desktop.Read(selected,false,c.Token,true),c);
             if(ui.View.ShowDialog()!=true)return;
             profiles=ui.Updated;choices=null;bool active=ApplyKeys();
             ResetPlan();
@@ -219,6 +223,8 @@ namespace Jixiang
         }
         bool TryRoutine(string phrase) {
             var text=phrase.Trim();
+            var alias=Aliases.Resolve(profiles.Options,text);
+            if(alias!=null){EndSpeech();OpenRecipe(alias);return true;}
             if(!text.StartsWith("流程") && !text.StartsWith("routine ",StringComparison.OrdinalIgnoreCase))return false;
             string name=text.Substring(text.StartsWith("流程")?2:8).Trim();
             var r=profiles.Options.Routines.FirstOrDefault(e=>String.Equals(e.Name,name,StringComparison.OrdinalIgnoreCase));
@@ -229,7 +235,8 @@ namespace Jixiang
             if(busy||speech!=null||preparing)return;
             ResetPlan();Discard();var token=Begin();
             try {
-                var fresh=target.Practice?PracticeFrame():await Limited(()=>Desktop.Read(target,false,token),running);
+                if(!target.Practice && profiles.Options.Excludes(target.App))throw Desktop.Changed();
+                var fresh=target.Practice?PracticeFrame():await Limited(()=>Desktop.Read(target,false,token,true),running);
                 token.ThrowIfCancellationRequested();
                 if(target.Practice)current=fresh;else SetFrame(fresh);
                 var detail=new List<string>();

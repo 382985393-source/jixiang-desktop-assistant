@@ -63,6 +63,7 @@ namespace Jixiang
             } catch(Exception){return Failed;}
         }
         public static string Failed {get{return Ui.Pick("检查失败 · 请切换引擎或检查离线包。","Check failed · Switch engines or check the pack.");}}
+        internal static string Phrase(string lang){return lang=="zh"?"今天的天空是蓝色的":"The sky is blue today";}
         internal static byte[] Sample(string lang) {
             using(var synth=new SpeechSynthesizer())
             using(var audio=new MemoryStream()) {
@@ -70,7 +71,7 @@ namespace Jixiang
                 if(voice==null)throw new Notice(Ui.Pick("无对应的合成语音。可以选择试说。","No matching synthesis voice. You can try the microphone."));
                 synth.SelectVoice(voice.VoiceInfo.Name);
                 synth.SetOutputToAudioStream(audio,new SpeechAudioFormatInfo(16000,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
-                synth.Speak(lang=="zh"?"今天的天空是蓝色的":"The sky is blue today");synth.SetOutputToNull();
+                synth.Speak(Phrase(lang));synth.SetOutputToNull();
                 return AudioClip.Wave(audio.ToArray());
             }
         }
@@ -152,7 +153,12 @@ namespace Jixiang
                 if(mic) {
                     trial=new AudioClip(5);
                     ready.Text=T("正在试说 · 5 秒内自动结束","Listening · Stops after 5 seconds");
-                    await Task.Delay(5000,ct);ct.ThrowIfCancellationRequested();
+                    var until=Stopwatch.StartNew();
+                    do{
+                        await Task.Delay(125,ct);ct.ThrowIfCancellationRequested();
+                        int peak=trial.Peak();
+                        metrics.Text=peak<0?T("未提供音量","Level unavailable"):T("输入峰值 ","Input peak ")+peak+"%";
+                    }while(until.ElapsedMilliseconds<5000);
                     try {data=trial.Finish();}finally{trial.Dispose();trial=null;}
                 } else {
                     ready.Text=T("合成演练 · 未开麦","Synthetic sample · Mic off");
@@ -163,11 +169,12 @@ namespace Jixiang
                 string result=await Task.Run(()=>VoiceCheck.Decode(kind,lang,data,ct,stats),ct);
                 ct.ThrowIfCancellationRequested();
                 var sw=Stopwatch.StartNew();heard.Text=result;
-                ready.Text=VoiceCheck.Readiness(kind,lang,true);
+                ready.Text=mic?T("试说结果 · 请核对文字","Mic result · Review the text"):
+                    Revision.SampleResult(VoiceCheck.Phrase(lang),result);
                 await View.Dispatcher.InvokeAsync(()=>heard.UpdateLayout(),DispatcherPriority.Render,ct);
                 ct.ThrowIfCancellationRequested();
                 stats.Display=sw.ElapsedMilliseconds;
-                metrics.Text=(mic?T("试说","Mic test"):T("合成演练 · 未测麦克风","Synthetic · Mic untested"))+"\n"+stats;
+                metrics.Text=(mic?T("试说","Mic test"):T("样句   ","Sample   ")+VoiceCheck.Phrase(lang))+"\n"+stats;
             } catch(OperationCanceledException){}catch(Exception ex){
                 if(checking==source)ready.Text=ex is Notice?T("检查失败 · ","Check failed · ")+ex.Message:VoiceCheck.Failed;
             } finally {

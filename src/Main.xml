@@ -123,7 +123,7 @@
      </Canvas></Viewbox>
     </Border>
     <TextBlock Text="即象桌面助手" x:Name="Brand" Margin="11,0,0,0" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    <TextBlock Text="1.0.0-rc.1" FontSize="12" Foreground="#547476" VerticalAlignment="Center" Margin="10,3,0,0"/>
+    <TextBlock Text="1.0.0-rc.2" FontSize="12" Foreground="#547476" VerticalAlignment="Center" Margin="10,3,0,0"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
      <Ellipse Fill="#19A27D" Width="7" Height="7" Margin="0,0,7,0"/>
      <TextBlock x:Name="Mode" Text="本地指令" Style="{StaticResource Sub}"/>
@@ -206,13 +206,17 @@
        </Grid>
       </Border>
       <Grid x:Name="External" Visibility="Collapsed">
-       <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition/></Grid.RowDefinitions>
+       <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
        <DockPanel LastChildFill="False">
         <Button x:Name="Controls" Style="{StaticResource Bare}" Content="控件列表"/>
         <Button x:Name="Capture" Style="{StaticResource Bare}" Content="截取此窗口"/>
         <Button x:Name="Discard" DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="清除截图"/>
        </DockPanel>
-       <ListBox Grid.Row="1" x:Name="Items" SelectionMode="Extended" HorizontalContentAlignment="Stretch" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="控件列表">
+       <DockPanel Grid.Row="1" Margin="5,0,5,7">
+        <TextBlock x:Name="FilterLabel" Style="{StaticResource Sub}" Margin="0,0,9,0"/>
+        <Border BorderBrush="#BCD6D3" BorderThickness="1" CornerRadius="6" Padding="8,4"><TextBox x:Name="FilterList" MaxLength="64"/></Border>
+       </DockPanel>
+       <ListBox Grid.Row="2" x:Name="Items" SelectionMode="Extended" HorizontalContentAlignment="Stretch" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="控件列表">
         <ListBox.ItemTemplate><DataTemplate>
          <Grid Margin="5,7">
           <Grid.ColumnDefinitions><ColumnDefinition Width="37"/><ColumnDefinition/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
@@ -222,7 +226,7 @@
          </Grid>
         </DataTemplate></ListBox.ItemTemplate>
        </ListBox>
-       <Border x:Name="Photo" Grid.Row="1" Background="#EDF2F2" CornerRadius="9" Visibility="Collapsed">
+       <Border x:Name="Photo" Grid.Row="1" Grid.RowSpan="2" Background="#EDF2F2" CornerRadius="9" Visibility="Collapsed">
         <Viewbox Stretch="Uniform" Margin="4"><Canvas x:Name="ImageCanvas"/></Viewbox>
        </Border>
       </Grid>
@@ -287,7 +291,12 @@
         <TextBlock Text="预览后，在这里确认操作" Style="{StaticResource Sub}" Margin="0,9,0,0"/>
        </StackPanel>
       </Grid>
-      <Button x:Name="Run" Grid.Row="2" Style="{StaticResource Action}" Content="确认执行" Height="39" Visibility="Collapsed"/>
+      <Grid Grid.Row="2">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Button x:Name="TakeOver" Margin="0,0,6,0" Height="39" Padding="10,4" Visibility="Collapsed"/>
+       <Button x:Name="CheckStep" Grid.Column="1" Height="39" Style="{StaticResource Action}" Visibility="Collapsed"/>
+       <Button x:Name="Run" Grid.Column="1" Style="{StaticResource Action}" Content="确认执行" Height="39" Visibility="Collapsed"/>
+       </Grid>
      </Grid>
     </Border>
    </Grid>
@@ -301,6 +310,8 @@
  <Border x:Name="Strip" Background="White" BorderBrush="#B7CBC6" BorderThickness="1" Visibility="Collapsed" Padding="17,10">
   <DockPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+    <Button x:Name="StripPinned" Height="39" Padding="9,4" Margin="0,0,6,0" Visibility="Collapsed"/>
+    <Button x:Name="StripDraft" Height="39" Padding="9,4" Margin="0,0,6,0"/>
     <Button x:Name="StripTalk" Style="{StaticResource Action}" Height="39"/>
     <Button x:Name="StripStop" Foreground="#A34432" Height="39" Margin="7,0"/>
     <Button x:Name="ExpandBar" Height="39"/>

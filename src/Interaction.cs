@@ -53,6 +53,7 @@ namespace Jixiang
             return w;
         }
         async void Ask() {
+            if(guiding || busy || preparing || speech!=null)return;
             var config=profiles.Router(current.Picture!=null);
             if(config==null) {
                 Configure();
@@ -66,7 +67,12 @@ namespace Jixiang
             if (target.Practice) current=PracticeFrame();
             if (current.Picture==null && current.Items.Count==0) {Status(Ui.T("请先读取窗口或截图。"),true);return;}
             var f=current;
+            var book=profiles;var lang=profiles.Options.Recognition;bool image=f.Picture!=null;
             if (ReviewRequest(config,f,request).ShowDialog()!=true) {Status(Ui.T("已取消，未发送。"));return;}
+            if(book!=profiles || f!=current || image!=(f.Picture!=null) || request!=Input.Text.Trim() ||
+                lang!=profiles.Options.Recognition || !config.Same(profiles.Router(image))) {
+                Status(Ui.Pick("配置或任务已改变，请重新核对。","Task or settings changed. Review again."));return;
+            }
             ResetPlan();var token=Begin();
             Status(Ui.T("正在等待模型，按 Esc 取消…"));
             try {
@@ -196,6 +202,7 @@ namespace Jixiang
                 Status(Ui.T("正在执行 · ")+step.Title);
                 var outcome=await ApplyExternal(permit.Window,step,running);
                 if(closed || target!=permit.Window)return;
+                if(notes!=null && (session!=id || token.IsCancellationRequested)){Status(outcome.Receipt(step));return;}
                 Record(step,outcome,false);
                 SetFrame(outcome.Frame??new Frame());
                 if(outcome.State!=ResultKind.Verified) {
@@ -227,6 +234,12 @@ namespace Jixiang
                 Cancel(Ui.Pick("检测到否定或改口，请重新说完整口令。","Correction or negation detected. Repeat the complete command."));
                 return;
             }
+            if(!dictate && Aliases.Resolve(profiles.Options,phrase)!=null) {
+                if(permit!=null)permit.Revoke();
+                EndSpeech();ResetPlan();
+                if(confidence<0.80f || busy){Status(Ui.Pick("口令不清，请手选流程。","Unclear shortcut. Choose a routine."));return;}
+                TryRoutine(phrase);return;
+            }
             if(permit!=null) {
                 if(!busy) DispatchVoice(permit,phrase,confidence);
                 else Status(Ui.T("正在执行上一步，请稍后再说。"));
@@ -239,7 +252,7 @@ namespace Jixiang
             try {
                 if(live && (phrase.StartsWith("流程")||phrase.StartsWith("routine ",StringComparison.OrdinalIgnoreCase)))EndSpeech();
                 if(TrySpecial(phrase))return;
-                var result=Commands.Parse(current,phrase);
+                var result=Commands.Parse(current,phrase,guiding);
                 if(!guiding && live && target.Practice && confidence>=0.80f && result.Count==1 &&
                    (result[0].Verb=="check"||result[0].Verb=="uncheck")) {
                     PracticeStep(result[0]);

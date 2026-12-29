@@ -40,6 +40,8 @@ namespace Jixiang
             try {
                 if(args.Contains("--corrupt-fixture")){Corrupted();return 0;}
                 if(args.Contains("--native-check")){TestNativeWindow();return 0;}
+                if(args.Contains("--idle")){IdleCheck();return 0;}
+                if(args.Contains("--paired")){Paired();return 0;}
                 if(args.Contains("--bench")){Benchmark();return 0;}
                 if(args.Contains("--speech-check")){TestPacks();return 0;}
                 Logic();
@@ -49,7 +51,7 @@ namespace Jixiang
                 Ui.English=true;
                 try {Network().GetAwaiter().GetResult();} finally {Ui.English=false;}
                 DiagnosticsTests().GetAwaiter().GetResult();
-                foreach(bool en in new[]{false,true}) {Ui.English=en;Cases();ReleaseCases();}
+                foreach(bool en in new[]{false,true}) {Ui.English=en;Cases();ReleaseCases();RoundThree();}
                 Ui.English=false;
                 TestSpeech();
                 TestPacks();

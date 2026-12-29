@@ -1,3 +1,27 @@
+# 1.0.0-rc.2 · Jixiang Desktop Assistant · 2026-12-29
+
+Windows x64 **source prerelease**. Extract the source ZIP, run `build.cmd` with .NET Framework 4.8 and open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The older v0.3.0 portable ZIP is a separate download. No new executable or speech model is attached.
+
+- **Draft only** works independently of a target and configured models. Review the original, undo individual edits and switch between two session drafts. A guarded write still needs a labelled blank native field and a separate confirmation.
+- **Guide me** can check the step you performed. Filter controls by area or name. **I'll do it** revokes access and keeps the remaining instructions.
+- Sample results distinguish a match from a transcription. The microphone trial has its own level indicator. Reusing a recognizer is a synthetic benchmark option only.
+- Pin verified routines, repair a failed step in a copy and add a language-specific phrase that opens a fresh preview.
+- The optional **Page guide** pilot in `extension` is independent. It highlights visible controls on the current page and has no desktop connection.
+
+507 automated checks passed with the optional packs. Two Windows English speech checks were skipped. No participant, real microphone, paid model or physical multi-monitor result is claimed. See `docs/Checks.md` and `docs/Pilot.md`.
+
+## 即象桌面助手 1.0.0-rc.2
+
+Windows x64 **源码预发行版**。解压源码 ZIP，在有 .NET Framework 4.8 的环境运行 `build.cmd`，打开中文 `out\Jixiang.exe` 或英文 `out\Jixiang.en.exe`。旧的 v0.3.0 免安装包另存。本次未附新版程序或语音模型。
+
+- 「只记文字」独立于目标窗口和已配置的模型。对照原文、逐项还原，在两份会话草稿间切换。快捷写入仍须有标签的标准空白单行框和单独确认。
+- 「教我做」可核对你完成的步骤。按区域或名称筛选控件。「我来做」撤销许可，保留剩余说明。
+- 样句区分识别出文字和准确匹配。麦克风试说单独显示音量。识别器复用仅用于合成语音实验。
+- 已验证流程可固定，失效步骤可修成副本，按识别语言设置的个人口令只打开新预览。
+- `extension` 中的「本页指引」是独立可选试点，仅标记当前页可见控件，不连接桌面程序。
+
+选装离线包后通过 507 项自动检查，跳过两项 Windows 英文语音检查。未做真人、真实麦克风、付费模型及实体多屏验收。详见 `docs/Checks.md` 和 `docs/Pilot.md`。
+
 # 1.0.0-rc.1 · Jixiang Desktop Assistant · 2026-12-29
 
 Windows x64 **source candidate**. Extract the source ZIP and run `build.cmd` with .NET Framework 4.8. Open `out\Jixiang.en.exe` or `out\Jixiang.exe`. The existing v0.3.0 portable download remains separate. No speech models are bundled.

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "version": "1.0.0.2",
+  "version_name": "1.0.0-rc.2",
+  "name": "即象桌面助手 · Jixiang Desktop Assistant",
+  "description": "本页只读指引 · Temporary read-only page guide",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "本页指引 · Guide this page",
+    "default_popup": "popup.html"
+  }
+}

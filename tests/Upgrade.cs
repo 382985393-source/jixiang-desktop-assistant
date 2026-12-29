@@ -171,6 +171,7 @@ namespace Jixiang
             press("Run");Pump(80);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"guide rejects executor even on raised event");
             Render(s,"guide"+suffix);
+            ManualChecks(s,press);
             draft.Text=Ui.Pick("整理照片在哪里？","Where is Photos?");press("Preview");
             Check(!run.IsVisible && s.Find<StackPanel>("Steps").Children.Count==1 &&
                 s.Find<TextBlock>("Progress").Text==Ui.Pick("只读","Read only"),"local where-is lookup is read only");
@@ -184,6 +185,7 @@ namespace Jixiang
             var store=new Vault(Path.Combine(Folder,"prefs-"+Guid.NewGuid().ToString("N")));
             store.Load();
             var f=StateFrame();var list=new List<Step>{new Step(f.ById(1),"check"),new Step(f.ById(2),"select")};
+            WorkshopChecks(s,store,target,list,suffix);
             var window=new Workshop(s.View,prefs,store,target,f,list,new string[0],0);
             var w=window.View;w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=-30000;w.Top=-30000;w.ShowActivated=false;
             w.Show();Pump(75);
@@ -228,6 +230,12 @@ namespace Jixiang
             s.PreviewTranscript(Ui.Pick("流程 Demo。","Routine Demo."),false);
             Check(run.IsVisible && s.Find<StackPanel>("Steps").Children.Count==2 && s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),
                 "offline routine matches fresh controls without dispatch");
+            var alias=Ui.Pick("清晨计划","morning plan");
+            privateBook.Options.Routines[0].Alias=alias;privateBook.Options.Routines[0].AliasLanguage=privateBook.Options.Recognition;
+            s.Accepted(alias,0.4f,false,true);
+            Check(!run.IsVisible,"low-confidence alias does not create a plan");
+            s.Accepted(alias,0.99f,false,true);
+            Check(run.IsVisible && s.Find<TextBlock>("Count").Text.EndsWith("0 / 3"),"confident alias previews without acting");
             privateBook.Options.Routines.Clear();
             press("Reset");draft.Text=Ui.Pick("勾选 #1","check #1");press("Preview");press("Run");
             Until(()=>s.Find<Button>("Revert").IsVisible,"verified single step offers undo");

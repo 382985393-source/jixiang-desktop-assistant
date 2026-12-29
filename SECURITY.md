@@ -2,25 +2,27 @@
 
 The desktop program runs as the current user. It does not install a service, request elevation, bind a listening port, register a global input hook, launch a shell or retry actions automatically. The build and test programs are separate. Tests start another copy of the test fixture and a temporary loopback HTTP server.
 
-## Version 1.0.0-rc.1
+## Version 1.0.0-rc.2
 
 - A global shortcut is optional and off by default. It uses Windows hotkey registration without keyboard hooks. The current-window modes inspect the foreground target on demand, without taking pictures or calling configured models. The numbered overlay does not accept input. Anyone looking at your screen can see the preview.
 - Choosing a voice shortcut authorizes up to ten seconds of local audio each time you press it. Press again to finish or switch windows to cancel. A microphone trial records up to five seconds. The synthetic sample uses no microphone. Stop during offline recognition discards late output. Spoken stops apply after recognition.
-- Draft text and its original remain in process memory for the session. Only **Copy only** writes the draft to the system clipboard, where history or sync may retain it. An explicit move into the command editor makes text eligible for normal command or model review. Never dictate secrets.
+- Two draft texts and their originals remain in process memory for the session. Only **Copy only** writes the draft to the system clipboard, where history or sync may retain it. An explicit move into the command editor makes text eligible for normal command or model review. Never dictate secrets.
 - Guarded writing requires a stable, readable, empty, labelled, single-line native Edit control and a separate confirmation. A focus, process, window, label or value change can block a write. Checks and the write are separate operations. Verify the target yourself. A readback mismatch or timeout after dispatch requires review. There is no automatic retry or submit. Disable the shortcut in shared environments.
-- A dry run uses current control data. Saved routines retain fingerprints and action order. Draft text, microphone samples and prior permissions are excluded. A configuration saved by an older version defaults the shortcut to off.
+- A dry run uses current control data. Saved routines retain fingerprints, action order, optional pin, phrase and language. Draft text, microphone samples and prior permissions are excluded. A configuration without a shortcut defaults to off.
 
-## 中文 · 1.0.0-rc.1
+## 中文 · 1.0.0-rc.2
 
 - 全局快捷键默认关闭，通过系统注册，无键盘钩子。仅在主动唤起时识别当前窗口，快捷模式不截图、不请求已配置的模型。标记层不接收输入。旁人可能看见预览。
 - 选择语音快捷模式后，每次按键最多在本机录音 10 秒，再按结束，切窗取消。主动试说最长 5 秒，无麦演练不收音。离线推理期间停止会丢弃晚到的结果。口头停止要等识别完成才生效。
-- 草稿和原文仅在会话内保留。只有点「仅复制」才写入系统剪贴板，系统历史或同步可能留存。主动移至指令框后可进入原有指令预览或模型确认流程。请勿听写秘密信息。
+- 两份草稿及原文仅在会话内保留。只有点「仅复制」才写入系统剪贴板，系统历史或同步可能留存。主动移至指令框后可进入原有指令预览或模型确认流程。请勿听写秘密信息。
 - 快捷写入要求有标签、可读回的 Windows 标准单行空框和单独确认。焦点、进程、窗口、标签或内容变化可能阻断操作。检查与写入之间仍有时间差。结果不同或发出后超时，请手动核对。程序不会自动重试或提交。共用环境请关闭快捷键。
-- 试匹配只读取当前控件。保存流程只保留匹配摘要和动作顺序等必要信息，不保存听写、录音或旧授权。旧配置升级后默认不启用快捷键。
+- 试匹配只读取当前控件。保存流程只保留匹配摘要、动作顺序、可选固定状态、短语及语种，不保存听写、录音或旧授权。未设过快捷键的旧配置默认关闭快捷键。
+
+See [Page guide / 本页指引](docs/Pilot.md) for the separate pilot's temporary tab access and limits. 独立试点的标签页访问范围、有效期与局限见上述说明。
 
 ## Existing controls · 既有保护
 
-- Read-only guidance blocks execution. A capture stays attached in guide mode until cleared, refreshed or dismissed. Sending it requires a separate decision. Excluding a process filters the list after eligible window titles have been enumerated.
+- Read-only guidance blocks execution. Guide mode disables new captures and model requests. A previous image can remain visible. Excluding a process filters the list after eligible window titles have been enumerated.
 - Every planning, vision or speech probe uses a separate synthetic example with your selected model and authentication. Approval can result in a paid request. A catalog entry or a passed sample cannot predict every future response.
 - The current target has an in-memory history of up to 24 control numbers, actions, states and durations. Unknown outcomes require human review. An undo preview checks observable state again. Another process can still change it between checks.
 - Encrypted storage also covers routine names, hashes of application and control labels, expected actions and relative order, glossary entries, preferences and exclusions. Hashes can be guessed. Do not use secrets as labels. Stored routines have no handles, field values, recordings, images or past permissions.
@@ -44,7 +46,7 @@ If you find a safety issue, stop using the affected path. Use private vulnerabil
 
 ## 中文
 
-只读指引禁止执行。指引期间截图保留至清除、刷新或退出，发送仍需单独确认。应用排除列表在枚举可用窗口标题后过滤。
+只读指引禁止执行。指引期间禁止新截图和模型请求，先前的截图可能仍可见。应用排除列表在枚举可用窗口标题后过滤。
 
 规划、看图、转写自检分别使用虚构控件、临时图卡或合成音频。每次确认会使用所选模型和认证信息，可能收费。服务声明和单次样例结果均不能保证后续表现。
 

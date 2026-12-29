@@ -79,6 +79,15 @@ namespace Jixiang
                 return new[]{frame.Resolve(steps[0])};
             } catch(Ambiguous e){return e.Choices;}
         }
+        internal static bool Crowded(IEnumerable<Item> items,double w,double h,double width=46,double height=25) {
+            var used=new List<Rect>();
+            foreach(var item in items) {
+                var p=Pin(item.Bounds,w,h);var badge=new Rect(p.X,p.Y,width,height);
+                if(used.Count>=50 || used.Any(r=>r.IntersectsWith(badge)))return true;
+                used.Add(badge);
+            }
+            return false;
+        }
         internal static Point Pin(Rect bounds,double width,double height) {
             return new Point(Math.Max(0,Math.Min(bounds.Left,width-38)),Math.Max(0,Math.Min(bounds.Top,height-24)));
         }
@@ -113,7 +122,13 @@ namespace Jixiang
         }
         internal bool Draw(string caption,IEnumerable<Item> items) {
             canvas.Children.Clear();
-            var data=items.Take(50).ToList();
+            var data=items.ToList();
+            if(Hints.Crowded(data,canvas.Width,canvas.Height)) {
+                string hint=Ui.Pick("编号密集 · 在助手中查看列表","Crowded · Open the controls list");
+                caption+="\n"+hint;
+                if(canvas.Height>=320)caption+="\n"+String.Join("\n",data.Take(3).Select(i=>i.Location.Substring(0,Math.Min(i.Location.Length,34))));
+                data.Clear();
+            }
             foreach(var item in data) {
                 var badge=new Border{Background=Ink("#076D62"),CornerRadius=new CornerRadius(5),BorderBrush=Brushes.White,
                     BorderThickness=new Thickness(1),Padding=new Thickness(5,1,5,1),

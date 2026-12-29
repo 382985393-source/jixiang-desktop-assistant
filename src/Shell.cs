@@ -17,8 +17,8 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("Jixiang Desktop Assistant")]
 [assembly: AssemblyProduct("Jixiang Desktop Assistant")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0-rc.1")]
+[assembly: AssemblyVersion("1.0.0.2")]
+[assembly: AssemblyInformationalVersion("1.0.0-rc.2")]
 
 namespace Jixiang
 {
@@ -110,7 +110,7 @@ namespace Jixiang
                 }
             };
             View.PreviewKeyUp+=(s,e)=>{if(e.Key==Key.F8 && holding) {e.Handled=true;ReleaseF8();}};
-            DraftStatus();Btn("Drafts").Click+=(s,e)=>DraftWindow().ShowDialog();
+            DraftStatus();Btn("Drafts").Click+=(s,e)=>OpenDraft();
             Input.TextChanged+=(s,e)=>{
                 Visible(Btn("Sample"),true);Visible(Btn("Sample2"),target.Practice);
                 Visible(Text("Hint"),Input.Text.Length==0);
@@ -128,6 +128,17 @@ namespace Jixiang
             Btn("Controls").Click+=(s,e)=>Photo(false);
             Btn("Capture").Click+=(s,e)=>Read(true);
             Btn("Discard").Click+=(s,e)=>{Discard();Status(Ui.T("已清除截图。"));};
+            var filter=Find<TextBox>("FilterList");
+            Text("FilterLabel").Text=Ui.Pick("筛选名称或区域","Filter name or section");
+            System.Windows.Automation.AutomationProperties.SetName(filter,Text("FilterLabel").Text);
+            filter.TextChanged+=(s,e)=>{
+                if(busy || current==null || target.Practice || speech!=null || preparing)return;
+                choices=null;ResetPlan();
+                var matches=ManualGuide.Filter(current.Items,filter.Text).ToList();
+                List.ItemsSource=matches;marked.Clear();
+                if(matches.Count==1 && filter.Text.Trim()!="")Highlight(matches[0]);
+                Text("Details").Text=matches.Count+" / "+current.Items.Count;
+            };
             List.SelectionChanged+=(s,e)=>{
                 if(!busy && speech==null && List.SelectedItem is Item) {
                     if(List.SelectedItems.Count==1) Suggest((Item)List.SelectedItem);
@@ -136,6 +147,8 @@ namespace Jixiang
                 State();
             };
             ConnectTools();InitKeys();
+            Btn("TakeOver").Click+=(s,e)=>TakeOver();
+            Btn("CheckStep").Click+=(s,e)=>CheckStep();
             Btn("Arm").Click+=(s,e)=>Arm();
             Btn("Locale").Content=Ui.English?"中文":"English";
             Btn("Locale").Click+=(s,e)=>SwitchLanguage();
@@ -168,7 +181,7 @@ namespace Jixiang
                 Btn(name).IsEnabled=idle;
             Input.IsReadOnly=!idle;
             TaskBox.IsEnabled=idle;
-            List.IsEnabled=idle;
+            List.IsEnabled=Find<TextBox>("FilterList").IsEnabled=idle;
             Live.IsEnabled=idle && profiles.Options.Engine==0 && !profiles.Options.Hold;
             Btn("Talk").IsEnabled=(!busy && !preparing) || nativeCapture;
             Text("TalkLabel").Text=nativeCapture || speech!=null?Ui.T("结束收音   F8"):preparing?Ui.T("准备中…"):Ui.T("说指令   F8");
@@ -194,7 +207,8 @@ namespace Jixiang
             Visible(Btn("Reset"),target.Practice);
             Visible(Find<Border>("Practice"),target.Practice);
             Visible(Find<Grid>("External"),!target.Practice);
-            foreach(var cb in checklist) cb.IsEnabled=idle && !guiding;
+            foreach(var cb in checklist) cb.IsEnabled=idle && (!guiding || (manual!=null && !manual.Done));
+            ManualState(idle);
             ToolbarState(idle);
         }
         void Cancel(string message) {
@@ -208,7 +222,7 @@ namespace Jixiang
             Status(message);
         }
         void ResetPlan() {
-            needsReview=false;plan=null; index=0; Steps.Children.Clear();
+            manual=null;notes=null;needsReview=false;plan=null; index=0; Steps.Children.Clear();
             Visible(Find<StackPanel>("Empty"),true);
             Text("Progress").Text="";
             Text("PlanTitle").Text=Ui.T("操作预览");
@@ -250,7 +264,7 @@ namespace Jixiang
             try {
                 if(target.Practice) current=PracticeFrame();
                 if(!target.Practice && current.Area.Width>0 && !Desktop.InPlace(target,current)){ExpireFrame();return;}
-                if(!TrySpecial(Input.Text))Present(Commands.Parse(current,Input.Text));
+                if(!TrySpecial(Input.Text))Present(Commands.Parse(current,Input.Text,guiding));
             } catch(Ambiguous ex) {ShowChoices(ex);} catch(Exception ex) {Error(ex);}
         }
         void Sample(bool add) {
@@ -297,7 +311,7 @@ namespace Jixiang
         void TaskChanged(object source,RoutedEventArgs args) {
             var c=(CheckBox)source;c.Foreground=ColorOf(c.IsChecked==true?"#5E8581":"#223D43");
             Count();
-            if(!busy && speech==null && !preparing) {recent.Clear();current=PracticeFrame();ResetPlan();}
+            if(!busy && speech==null && !preparing) {recent.Clear();current=PracticeFrame();if(manual==null && notes==null)ResetPlan();}
         }
         void Count() {
             Text("Count").Text=Ui.T("已完成  ")+checklist.Count(c=>c.IsChecked==true)+" / "+checklist.Count;
@@ -395,6 +409,9 @@ namespace Jixiang
             }
             canvas.Children.Add(new Image{Source=bmp,Width=current.Width,Height=current.Height,Stretch=Stretch.Fill});
             double font=Math.Max(12,Math.Max(current.Width,current.Height)/46.0);
+            if(Hints.Crowded(current.Items,current.Width,current.Height,font*2.5,font*1.6)) {
+                Photo(false);Text("Details").Text=Ui.Pick("编号重叠 · 已切列表","Overlap · List view");return;
+            }
             foreach(var i in current.Items) {
                 if(marked.Contains(i.Id)) {
                     var edge=new Border{Width=i.Bounds.Width,Height=i.Bounds.Height,BorderBrush=ColorOf("#DF8300"),BorderThickness=new Thickness(Math.Max(3,font/5)),Background=ColorOf("#30FFA400"),CornerRadius=new CornerRadius(4)};
@@ -417,7 +434,7 @@ namespace Jixiang
             Photo(true);
         }
         void SetFrame(Frame f) {
-            choices=null;marked.Clear();current=f;List.ItemsSource=f.Items;
+            choices=null;marked.Clear();current=f;Find<TextBox>("FilterList").Clear();List.ItemsSource=f.Items;
             if(f.Picture==null)Find<Canvas>("ImageCanvas").Children.Clear();
             if(f.Picture!=null) Paint();else Photo(false);
             Text("Details").Text=f.Items.Count+Ui.T(" 个控件")+(f.Partial?Ui.T(" · 部分读取"):"")+(f.Picture==null?Ui.T(" · 不含截图"):Ui.T(" · 含截图"));
@@ -445,7 +462,7 @@ namespace Jixiang
         }
         static async void Observe(Task task) { try { await task; } catch(Exception) {} }
         async void Read(bool picture) {
-            if(busy) return;
+            if(busy || (guiding && picture)) return;
             ResetPlan();Discard();
             if(target.Practice) {
                 current=PracticeFrame();Text("Details").Text=Ui.T("仅在本次会话保留");
@@ -490,6 +507,7 @@ namespace Jixiang
                 Status(Ui.T("正在执行第 ")+(index+1)+Ui.T(" 步…"));
                 var result=await ApplyExternal(t,action,running);
                 if(closed || t!=target)return;
+                if(token.IsCancellationRequested && notes!=null){Status(result.Receipt(action));return;}
                 SetFrame(result.Frame??new Frame());
                 Record(action,result,pending.Count==1);
                 if(result.State!=ResultKind.Verified) {

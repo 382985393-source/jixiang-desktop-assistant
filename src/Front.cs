@@ -31,6 +31,18 @@ namespace Jixiang
             ct.ThrowIfCancellationRequested();attempt.BeginDispatch();ct.ThrowIfCancellationRequested();
             write();
         }
+        internal static bool ConfirmRead(string expected,Func<string> read,CancellationToken token) {
+            // A provider can signal completion before the first non-empty UIA value is visible.
+            // Never retry the write. A partial or different value needs manual inspection.
+            for(int i=0;i<5;i++){
+                token.ThrowIfCancellationRequested();
+                var value=read();
+                token.ThrowIfCancellationRequested();
+                if(value!="")return String.Equals(value,expected,StringComparison.Ordinal);
+                if(i<4)token.WaitHandle.WaitOne(70);
+            }
+            return false;
+        }
         internal static bool SingleLine(string name,int style) {
             return String.Equals(name,"Edit",StringComparison.OrdinalIgnoreCase) && style!=0 &&
                 (style & (0x4|0x20|0x800|0x08000000))==0; // multiline, password, read-only, disabled
@@ -76,8 +88,9 @@ namespace Jixiang
             public Frame Snapshot {get;private set;}
             public Item Field {get;private set;}
             public Front(Preferences prefs) {
-                Target=Inspect(GetForegroundWindow());
-                if(Target==null || prefs.Excludes(Target.App))throw Changed();
+                Target=Inspect(GetForegroundWindow(),true);
+                if(Target==null)throw Eligibility.Stop(AccessKind.Unknown);
+                if(prefs.Excludes(Target.App))throw Eligibility.Stop(AccessKind.Blocked);
                 focus=Focus(Target);dpi=GetDpiForWindow(Target.Window);area=Area(Target);
                 if(dpi==0 || area.Width<340 || area.Height<140 || area.Width*area.Height>18000000)throw Changed();
             }
@@ -91,19 +104,27 @@ namespace Jixiang
             Frame Scan(CancellationToken ct) {
                 ct.ThrowIfCancellationRequested();Check();
                 var root=AutomationElement.FromHandle(Target.Window);
-                SafeElement(Target,AutomationElement.FocusedElement);
-                if(root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsPasswordProperty,true))!=null)throw Changed();
+                var active=AutomationElement.FocusedElement;
+                if(root.Current.IsPassword || (active!=null && active.Current.IsPassword))throw Eligibility.Stop(AccessKind.Blocked);
+                SafeElement(Target,active);
+                if(root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsPasswordProperty,true))!=null)throw Eligibility.Stop(AccessKind.Blocked);
                 Check();var frame=Read(Target,false,ct,true);Check();
-                if(frame.Area!=area || frame.Items.Count==0)throw Changed();
+                if(frame.Area!=area)throw Changed();
+                if(frame.Items.Count==0)throw Eligibility.Stop(AccessKind.ReadOnly);
                 return frame;
             }
             public void Bind(bool draft,CancellationToken ct) {
                 Snapshot=Scan(ct);
                 if(!draft)return;
                 var item=Snapshot.Items.SingleOrDefault(i=>i.Kind=="write" && new IntPtr(i.Element.Current.NativeWindowHandle)==focus);
-                if(item==null || !item.Element.Current.HasKeyboardFocus || !Automation.Compare(item.Element,AutomationElement.FocusedElement) ||
-                    NativeField(Target,item,focus).Current.Value!="")throw Changed();
+                if(item==null || !SingleLine(ClassName(focus),Style(focus,-16)))throw Eligibility.Stop(AccessKind.ReadOnly);
+                if(!item.Element.Current.HasKeyboardFocus || !Automation.Compare(item.Element,AutomationElement.FocusedElement))throw Changed();
+                if(NativeField(Target,item,focus).Current.Value!="")throw Eligibility.Stop(AccessKind.ReadOnly);
                 Check();Field=item;
+            }
+            public void Revalidate(CancellationToken ct) {
+                var fresh=Scan(ct);
+                if(!ManualGuide.Same(Snapshot,fresh,true))throw Changed();
             }
             public ValuePattern Match(CancellationToken ct) {
                 var fresh=Scan(ct);
@@ -120,8 +141,7 @@ namespace Jixiang
                 SendOnce(attempt,()=>pattern.Current.Value,Current,()=>pattern.SetValue(text),ct);
             }
             public bool ReadBack(string text,CancellationToken ct) {
-                string value=Match(ct).Current.Value;
-                Check();ct.ThrowIfCancellationRequested();return String.Equals(value,text,StringComparison.Ordinal);
+                return ConfirmRead(text,()=>{string value=Match(ct).Current.Value;Check();return value;},ct);
             }
         }
     }
