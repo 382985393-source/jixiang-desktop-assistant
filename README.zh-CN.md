@@ -1,14 +1,28 @@
-# 即象AI桌面助手
-
-**Windows x64 · 1.0.0-rc.5 候选版**　源码包需要先构建。中文免安装包完整解压后，打开 `即象AI桌面助手.exe`。启动后请核对标题栏版本号。首次启动不联网，不下载语音包，不打开麦克风。
-
-[旧版免安装 ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) 适合直接运行旧版本。运行 `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` 核对旧版 SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`。新旧版本分目录保存，回退时打开原目录。
+# 即象AI桌面助手 · Windows 语音控制、离线听写与截图问答
 
 [English](README.md) · [安全与隐私](SECURITY.md) · [版本记录](CHANGELOG.md)
 
-**语音操作 Windows 应用，也能让 AI 看图答疑。** 选定一个窗口，说出“勾选整理照片”，或手动截取该窗口，问“这个选项在哪里？”。看图需要配置本地或在线视觉模型。发送前可核对截图，执行模型建议的步骤前需要确认。基础语音控制和听写可离线使用。
+[下载 v1.0.0-rc.5 中文、英文免安装包和页面指引扩展](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v1.0.0-rc.5)
+
+**Windows x64 · 1.0.0-rc.5 候选版**　源码包需要先构建。中文免安装包完整解压后，打开 `即象AI桌面助手.exe`。启动后请核对标题栏版本号。首次启动不联网，不下载语音包，不打开麦克风。
+
+## Windows 电脑断网后还能语音操作和听写吗？
+
+即象AI桌面助手支持离线语音控制和中英文听写。先装好对应的识别组件，再选择目标窗口。例如，说出「勾选整理照片」，核对识别到的控件和动作。
 
 ![选窗口、确认两项操作、按口令执行](docs/voice.svg)
+
+### 哪些语音输入只会生成预览？
+
+按住说话和使用可选离线模型时，识别结果只供预览。实时语音授权仍需 Windows 识别器。
+
+### 看图答疑会把整个桌面发出去吗？
+
+看图答疑需要配置本地或在线视觉模型。手动截取选定窗口，发送前可以核对截图和接收方。模型建议的操作需要确认后才会执行。
+
+### 需要回退到旧版时
+
+[旧版免安装 ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) 适合直接运行旧版本。运行 `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` 核对旧版 SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`。新旧版本分目录保存，回退时打开原目录。
 
 ## 许可与署名
 

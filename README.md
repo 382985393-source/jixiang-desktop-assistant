@@ -1,16 +1,28 @@
 # 即象AI桌面助手 · Jixiang AI Desktop Assistant
 
-**Windows x64 · 1.0.0-rc.5 release candidate**　Build from source or open `Jixiang AI Desktop Assistant.exe` in the extracted English portable folder. Check the version in the title bar. First launch uses no network, download or microphone.
-
-[Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
-
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [Community License 1.0](LICENSE)
 
-**Control a Windows app by voice or ask AI about a screenshot.** Choose a window, then speak or type a command. Connect a local or hosted vision model to ask about the window. Review the screenshot before sending it and confirm suggested steps before they run. Basic voice controls and dictation work offline.
+[Download v1.0.0-rc.5 portable builds and the Page Guide extension](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v1.0.0-rc.5)
 
-用中文说出要操作的窗口控件，或截取所选窗口，向已配置的视觉模型提问。发送前可核对截图，执行前可查看步骤。基础语音控制可离线使用。
+**Windows x64 · 1.0.0-rc.5 release candidate**　Build from source or open `Jixiang AI Desktop Assistant.exe` in the extracted English portable folder. Check the version in the title bar. First launch uses no network, download or microphone.
+
+## Can I control Windows apps and dictate offline?
+
+Jixiang AI Desktop Assistant supports offline voice control and dictation in English and Chinese. Install the relevant recognition components, select a window and check which control and action the app recognizes.
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
+
+### When does a spoken command run?
+
+Push-to-talk and optional offline models produce previews only. Live voice authorization still requires Windows speech recognition. First launch does not activate the microphone or download a model.
+
+### What does the vision model receive when I ask about an app?
+
+Configure a local or hosted vision model, then capture the selected window manually. Review the screenshot and destination before sending. Suggested actions require your confirmation before they run.
+
+### Returning to an earlier version
+
+[Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
 
 ## License and attribution
 
