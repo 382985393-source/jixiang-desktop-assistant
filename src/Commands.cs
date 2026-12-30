@@ -16,11 +16,22 @@ namespace Jixiang
         public Ambiguous(Item[] choices,string verb=null):base(Ui.T("有多个匹配项，请指定编号。")) {Choices=choices;Verb=verb;}
     }
 
-    sealed class Item
+    sealed class Item : System.ComponentModel.INotifyPropertyChanged
     {
         public int Id;
         public string Key, Label, Kind;
         internal string Region;
+        bool highlighted;
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        public bool Highlighted {
+            get{return highlighted;}
+            internal set{
+                if(highlighted==value)return;
+                highlighted=value;
+                var notify=PropertyChanged;
+                if(notify!=null)notify(this,new System.ComponentModel.PropertyChangedEventArgs("Highlighted"));
+            }
+        }
         public string Location {get{return "#"+Id+"  "+Label+" · "+Caption+(String.IsNullOrEmpty(Region)?"":" · "+Region);}}
         public bool? Checked, Selected;
         public string Role {get{return Kind=="expand" || Kind=="collapse"?"branch":Kind;}}
@@ -54,7 +65,7 @@ namespace Jixiang
         }
         public Item Resolve(Step step,bool observing=false) {
             var same=Items.Where(i=>i.Identity==step.Identity).ToList();
-            if (same.Count!=1 || same[0].Id!=step.Id || same[0].Selected!=step.WasSelected || same[0].Checked!=step.WasChecked)
+            if (Partial || same.Count!=1 || !step.SameTarget(same[0]) || same[0].Selected!=step.WasSelected || same[0].Checked!=step.WasChecked)
                 throw new Notice(Ui.T("目标或勾选状态已变化。请检查窗口后重新预览。"));
             Rules.Allow(same[0],step.Verb,step.Value,observing);
             return same[0];
@@ -67,10 +78,22 @@ namespace Jixiang
         public readonly bool? WasChecked, WasSelected;
         public readonly string Role;
         public readonly int Id;
+        internal readonly System.Windows.Rect Bounds;
+        internal readonly string Region;
+        internal bool SameTarget(Item i,bool readback=false) {
+            if(i==null || i.Id!=Id || i.Identity!=Identity || i.Region!=Region)return false;
+            if(i.Bounds==Bounds)return true;
+            // A selected tab can grow a border. An expanded group can change height.
+            if(!readback || Bounds.IsEmpty || i.Bounds.IsEmpty || !Bounds.IntersectsWith(i.Bounds))return false;
+            if(Role=="branch")return i.Bounds.TopLeft==Bounds.TopLeft && i.Bounds.Width==Bounds.Width;
+            return Role=="select" && Math.Abs(i.Bounds.Left-Bounds.Left)<=8 && Math.Abs(i.Bounds.Top-Bounds.Top)<=8 &&
+                Math.Abs(i.Bounds.Right-Bounds.Right)<=8 && Math.Abs(i.Bounds.Bottom-Bounds.Bottom)<=8;
+        }
         public Step(Item item,string verb,string value="",bool observing=false) {
             Rules.Allow(item,verb,value,observing);
             Verb=verb; Value=value; Identity=item.Identity; Label=item.Label;
             WasChecked=item.Checked; WasSelected=item.Selected; Role=item.Role; Id=item.Id;
+            Bounds=item.Bounds;Region=item.Region;
         }
         public string Title { get {
             string op=Ui.T(Rules.Chinese(Verb));
@@ -138,6 +161,7 @@ namespace Jixiang
             if (Int32.TryParse(s,out n)) return n;
             const string nums="零一二三四五六七八九";
             if (s=="十") return 10;
+            if(!Regex.IsMatch(s,@"\A(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])\z"))return -1;
             if (s.Length==1) return nums.IndexOf(s);
             if (s.Length==2 && s[0]=='十') return 10+nums.IndexOf(s[1]);
             if (s.Length==2 && s[1]=='十') return 10*nums.IndexOf(s[0]);

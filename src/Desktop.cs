@@ -233,27 +233,35 @@ namespace Jixiang
             var last=Describe(e,i.Bounds);
             if (last==null || last.Identity!=step.Identity || last.Checked!=step.WasChecked || last.Selected!=step.WasSelected || last.Kind!=i.Kind)
                 throw new Notice(Ui.T("控件已变化，请重新预览。"));
-            Verify(t);
-            token.ThrowIfCancellationRequested();
-            if(dispatch!=null)dispatch();
-            token.ThrowIfCancellationRequested();
+            Action send;
             switch(step.Verb) {
-                case "click":Pattern<InvokePattern>(e,InvokePattern.Pattern,token).Invoke();break;
-                case "write":Pattern<ValuePattern>(e,ValuePattern.Pattern,token).SetValue(step.Value);break;
+                case "click":send=Pattern<InvokePattern>(e,InvokePattern.Pattern,token).Invoke;break;
+                case "write":var field=Pattern<ValuePattern>(e,ValuePattern.Pattern,token);send=()=>field.SetValue(step.Value);break;
                 case "check":case "uncheck":
                     var toggle=Pattern<TogglePattern>(e,TogglePattern.Pattern,token);
                     if(toggle.Current.ToggleState!=(step.Verb=="check"?ToggleState.Off:ToggleState.On))
                         throw new Notice(Ui.T("勾选状态已变化，已停止。"));
                     token.ThrowIfCancellationRequested();
-                    toggle.Toggle(); break;
-                case "select":Pattern<SelectionItemPattern>(e,SelectionItemPattern.Pattern,token).Select();break;
+                    send=toggle.Toggle;break;
+                case "select":send=Pattern<SelectionItemPattern>(e,SelectionItemPattern.Pattern,token).Select;break;
                 case "up":case "down":
-                    Pattern<ScrollPattern>(e,ScrollPattern.Pattern,token).Scroll(ScrollAmount.NoAmount,
+                    var scroll=Pattern<ScrollPattern>(e,ScrollPattern.Pattern,token);
+                    send=()=>scroll.Scroll(ScrollAmount.NoAmount,
                         step.Verb=="up"?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);break;
-                case "expand":Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Expand();break;
-                case "collapse":Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Collapse();break;
+                case "expand":send=Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Expand;break;
+                case "collapse":send=Pattern<ExpandCollapsePattern>(e,ExpandCollapsePattern.Pattern,token).Collapse;break;
                 default: throw new Notice(Ui.T("操作已阻止。"));
             }
+            Verify(t);
+            var bounds=e.Current.BoundingRectangle;
+            if(Area(t)!=fresh.Area || !fresh.Area.IntersectsWith(bounds))throw Changed();
+            bounds.Intersect(fresh.Area);
+            bounds.Offset(-fresh.Area.Left,-fresh.Area.Top);
+            if(bounds!=step.Bounds)throw Changed();
+            token.ThrowIfCancellationRequested();
+            if(dispatch!=null)dispatch();
+            token.ThrowIfCancellationRequested();
+            send();
         }
         static AutomationElement Root(AutomationElement e,Target t) {
             var walk=TreeWalker.ControlViewWalker;

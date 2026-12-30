@@ -186,7 +186,7 @@ namespace Jixiang
         }
         async void Dictate() {
             if(nativeCapture){FinishNative();return;}
-            var dest=profiles.Dictation();
+            var dest=guiding?null:profiles.Dictation();
             if(dest==null){Listen(true);return;}
             if(recording==null) {
                 if(busy || speech!=null || preparing || !View.IsActive)return;
@@ -209,7 +209,7 @@ namespace Jixiang
                 if(ReviewAudio(dest,(int)Math.Ceiling((data.Length-44)/32000.0)).ShowDialog()!=true) {
                     Status(Ui.T("已取消，未发送。"));return;
                 }
-                if(book!=profiles || lang!=profiles.Options.Recognition || !dest.Same(profiles.Dictation())) {
+                if(guiding || book!=profiles || lang!=profiles.Options.Recognition || !dest.Same(profiles.Dictation())) {
                     Status(Ui.Pick("配置已改变，请重新核对。","Settings changed. Review again."));return;
                 }
                 var token=Begin();

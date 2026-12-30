@@ -6,6 +6,25 @@ Run `build.cmd out test` from the source root on an interactive Windows x64 desk
 
 在 Windows x64 桌面从源码根目录运行 `build.cmd out test`，仅使用虚构数据。测试窗口在单独进程运行，完成后关闭。SKIP 表示缺少对应组件。[额外语音包](Offline.md)可选。
 
+## 1.0.0-rc.5 · 2026-12-30
+
+- Jixiang AI Desktop Assistant displays the full name in the title bar, taskbar, settings and page guide. Both languages passed compact window checks. The builds passed 546 checks without extra speech packs and 558 with the packs. The runs overlap. Each skipped two checks. The optional engines were absent in the first run and the Windows English recognizer was unavailable.
+- 即象AI桌面助手在标题栏、任务栏、设置和网页指引中显示全名。中英文最小窗口检查通过。不带选配语音包通过 546 项，带包通过 558 项。两轮有重复，各跳过两项。第一轮无选配包，测试机缺 Windows 英文识别器。
+
+## 1.0.0-rc.4 · 2026-12-29
+
+- The build without optional models passed 542 checks. With both local speech packs it passed 554. These runs overlap. The latter skipped two checks because Windows English recognition was unavailable. Synthetic English and Chinese audio ran locally through both optional engines.
+- Both editions cover visible-only corrections, exact number filters, manual takeover, partial reads, movement, stop phrases and edited drafts. Real Windows controls confirmed tab selection, expansion and collapse. Six protocol checks used local mock services.
+- Read-only checks found 15 stable controls in a test document, 32 in a test directory and 10 in a browser form. Strict shortcut access was unavailable in the directory and browser. No actions were sent to these three apps.
+- Browser tests used isolated pages and simulated extension messaging in two browsers. Exact numbers, both languages, highlighting and cleanup passed. No toolbar permission flow was tested.
+
+- 未装选配语音包时通过 542 项，带两种离线语音包时通过 554 项。两组有重复。后一组因测试机缺少 Windows 英文识别组件跳过两项。两种离线引擎均跑过中英文合成语音。
+- 双语版本覆盖筛选后改口、精确编号、手动接管、部分读取、移位、停止和编辑后恢复草稿。用真实 Windows 控件核对了选项切换、展开和收起。六种协议使用本机模拟服务。
+- 记事本测试文档、资源管理器测试目录和浏览器测试表单分别稳定读取 15、32、10 个控件。后两者的严格快捷模式不可用。未向这三个应用发出操作。
+- 两款浏览器使用隔离页面和模拟的扩展消息通道，核对精确编号、语言切换、标记和清除。未实测工具栏授权流程。
+
+## Earlier results · 历史结果
+
 | Surface / 对象 | Language / 语言 | Evidence for 1.0.0-rc.2 / 证据 | Limits / 边界 |
 | --- | --- | --- | --- |
 | WPF practice / 练习 | 中文 · English | Preview, guide, undo, mini bar and routines / 预览、指引、还原、悬浮条、流程 | Automated UI / 自动界面测试 |

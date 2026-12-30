@@ -1,7 +1,7 @@
 * { box-sizing: border-box }
 body { margin: 0; width: 354px; padding: 17px; color: #173d42; background: #f4f8f7; font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif }
 header, footer { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-strong { font-size: 19px }
+strong { font-size: 17px }
 button, input { padding: 8px 10px; font: inherit; background: #fff; border: 1px solid #bdd8d1; color: #0a6057; border-radius: 7px }
 button { cursor: pointer }
 button:hover, button[aria-pressed=true] { background: #e0f5ed; border-color: #198577 }

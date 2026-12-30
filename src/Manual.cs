@@ -25,7 +25,10 @@ namespace Jixiang
             });
         }
         internal Observation Inspect(Target t,Frame now) {
-            if(Done || Target!=t || !Same(baseline,now,false))return Observation.Changed;
+            if(Done || Target!=t || baseline.Partial || now==null || now.Partial || baseline.Area!=now.Area ||
+               Steps.Where((step,index)=>step.Id<1 || step.Id>now.Items.Count ||
+                   !step.SameTarget(now.ById(step.Id),index<=Index)).Any())
+                return Observation.Changed;
             var s=Steps[Index];
             if(!Attempt.Observable(s.Verb) || Steps.Take(Index).Any(previous=>!Attempt.Matches(previous,now)) || !Attempt.Matches(s,now))return Observation.Unknown;
             bool present=Attempt.Matches(s,baseline);
@@ -33,7 +36,10 @@ namespace Jixiang
             return present?Observation.Already:Observation.Verified;
         }
         internal static IEnumerable<Item> Filter(IEnumerable<Item> items,string query) {
-            return items.Where(i=>i.Location.IndexOf(query.Trim(),StringComparison.OrdinalIgnoreCase)>=0);
+            string key=query.Trim();
+            if(System.Text.RegularExpressions.Regex.IsMatch(key,@"\A#[0-9]+\z"))
+                return items.Where(i=>"#"+i.Id==key);
+            return items.Where(i=>i.Location.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0);
         }
     }
     sealed partial class Shell

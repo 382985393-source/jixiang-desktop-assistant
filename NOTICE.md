@@ -4,6 +4,10 @@
 
 Copyright (c) 2026 Jixiang Desktop Assistant contributors
 
+自 v1.0.0-rc.5 起，产品显示名为「即象AI桌面助手 / Jixiang AI Desktop Assistant」。许可中的原项目名和版权署名保持不变。
+
+From v1.0.0-rc.5 the product is displayed as Jixiang AI Desktop Assistant (即象AI桌面助手). The original project name in the license and the copyright credit remain unchanged.
+
 署名位置为「模型设置」底部和网页指引页脚。免费分享或分发修改版时保留原项目名、版权、[社区许可 1.0](LICENSE) 和本文件。修改版须标注为非官方，列出修改方和变更。不得冒充官方。项目名与 Logo 仅用于来源说明或在原版中如实保留。
 
 Attribution appears in the bottom of Model settings and the page guide footer. Keep the project credit, copyright, [Community License 1.0](LICENSE) and this notice when sharing or distributing changes. Mark forks as unofficial and identify the modifier and changes. Do not imply endorsement. Use names and logos only for accurate attribution as permitted by the license or within unmodified official copies.

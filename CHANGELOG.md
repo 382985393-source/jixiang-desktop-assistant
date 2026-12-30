@@ -1,3 +1,27 @@
+## v1.0.0-rc.5 · 2026-12-30 · 即象AI桌面助手 / Jixiang AI Desktop Assistant
+
+- 双语窗口、桌面入口、程序文件、网页指引和下载包统一使用「即象AI桌面助手」及英文全名。
+- 基础语音控制可以离线使用。看图答疑需要配置视觉模型，发送截图前须确认。此次更名没有新增联网、录音或操作权限。
+- 从公开版 rc.3 升级还包括同名控件筛选、语音停止与撤权、位置复核、手动接管和指引期间的本机听写修复。
+- 继续使用社区许可 1.0。原仓库、版权署名、历史 MIT 授权和第三方条款保留。
+
+- The Windows apps, shortcuts, page guide and downloads now use Jixiang AI Desktop Assistant and its Chinese name.
+- Basic voice control works offline. Screenshot questions need a configured vision model and confirmation before sending. The rename adds no permissions or network activity.
+- Upgrading from public rc.3 also includes fixes for duplicate names, spoken stops, stale permissions, position checks, manual takeover and local dictation in guides.
+- Community License 1.0 remains in effect. The repository, attribution, prior MIT grants and third-party terms are unchanged.
+
+## v1.0.0-rc.4 · 2026-12-29 · 操作核对与语音修复 / Control and speech fixes
+
+- 筛选同名控件后，口头改选仅使用可见候选。编辑指令清除旧候选。桌面和网页指引都支持按完整编号筛选。
+- 控件读取不全、编号改变或位置变化时阻止旧动作。识别到带标点的停止指令会撤销授权。标签选中及面板展开后的正常尺寸变化可核对。
+- 「我来做」允许手动勾选练习清单。指引期间只在本机听写。网页指引区分每次打开的连接。
+- 中英文程序、程序集和扩展版本同步。继续使用社区许可 1.0，保留旧版 MIT 声明和第三方条款。
+
+- Spoken corrections use only visible matches. Editing the command clears previous choices. The desktop and page guides support exact number filters.
+- Incomplete reads, renumbering and movement invalidate old actions. Recognized stop commands revoke permission even with punctuation. Verification handles normal tab and group size changes.
+- Manual takeover restores practice checkboxes. Guide mode uses local dictation. Each page guide opens its own connection.
+- Both editions, the assembly and the extension now match. Community License 1.0 continues to apply. Earlier MIT grants and third-party terms remain intact.
+
 ## v1.0.0-rc.3 · 2026-12-29 · 许可与署名 / License and attribution
 
 - 即象桌面助手采用社区许可 1.0，源码可见。原项目署名见「模型设置」底部和网页指引页脚。

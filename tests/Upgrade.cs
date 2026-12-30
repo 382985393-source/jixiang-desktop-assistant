@@ -163,6 +163,7 @@ namespace Jixiang
                 return synth.GetInstalledVoices().Any(v=>v.Enabled && v.VoiceInfo.Culture.TwoLetterISOLanguageName==lang);
         }
         static void ToolsUi(Shell s,Action<string> press) {
+            RepairChecks(s,press);
             var suffix=Ui.English?"-en":"-zh";
             var draft=s.Find<TextBox>("Request");
             var run=s.Find<Button>("Run");

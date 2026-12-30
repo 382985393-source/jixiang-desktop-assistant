@@ -129,7 +129,7 @@ namespace Jixiang
             public ValuePattern Match(CancellationToken ct) {
                 var fresh=Scan(ct);
                 var element=fresh.ById(Field.Id);
-                if(element.Identity!=Field.Identity || element.Bounds!=Field.Bounds ||
+                if(element.Identity!=Field.Identity || element.Region!=Field.Region || element.Bounds!=Field.Bounds ||
                     !Automation.Compare(element.Element,Field.Element) || !element.Element.Current.HasKeyboardFocus ||
                     !Automation.Compare(element.Element,AutomationElement.FocusedElement))throw Changed();
                 var pattern=NativeField(Target,element,focus);

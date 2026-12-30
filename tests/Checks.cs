@@ -200,6 +200,20 @@ namespace Jixiang
             timer.Tick+=(s,e)=>w.Close();timer.Start();
             return new Application().Run(w);
         }
+        static void CheckBrand(Shell s,string name) {
+            var title=s.Find<TextBlock>("Brand");
+            var locale=s.Find<Button>("Locale");
+            Check(s.View.Title==name && title.Text==name && title.IsVisible,"localized AI name in title and header");
+            var mode=s.Find<TextBlock>("Mode");
+            var natural=new TextBlock{Text=name,FontFamily=title.FontFamily,FontSize=title.FontSize,FontWeight=title.FontWeight};
+            System.Windows.Media.TextOptions.SetTextFormattingMode(natural,System.Windows.Media.TextFormattingMode.Display);
+            natural.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            Check(title.ActualWidth+1>=natural.DesiredSize.Width &&
+                title.TranslatePoint(new Point(title.ActualWidth,0),s.View).X<mode.TranslatePoint(new Point(),s.View).X &&
+                locale.ActualWidth+locale.Margin.Left+locale.Margin.Right+1>=locale.DesiredSize.Width &&
+                locale.TranslatePoint(new Point(locale.ActualWidth,0),s.View).X<s.View.ActualWidth,
+                "compact header fits brand and language controls");
+        }
         static void StateControls() {
             var info=new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,"--fixture --states"){
                 UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardInput=true,CreateNoWindow=true};
@@ -220,6 +234,8 @@ namespace Jixiang
                         var observed=Attempt.Observe(next,()=>Task.Run(()=>Desktop.Read(t,false,ct)),ct)
                             .GetAwaiter().GetResult();
                         Check(countSent==1 && Attempt.Matches(next,observed),"real UIA verified "+verb);
+                        var guide=new ManualGuide(t,f,new List<Step>{next});
+                        Check(guide.Inspect(t,observed)==Observation.Verified,"guide verifies real UIA "+verb);
                         if(verb=="select")Check(observed.Items.Any(i=>i.Label=="Summary" && i.Selected==false),"old tab deselected");
                         Reject(()=>Desktop.Execute(t,next,ct),"real UIA refuses stale "+verb);
                     }
@@ -406,6 +422,7 @@ namespace Jixiang
             press("Reset");press("Preview");
             s.View.Width=s.View.MinWidth;s.View.Height=s.View.MinHeight;Pump(130);
             Render(s,"compact");
+            CheckBrand(s,"即象AI桌面助手");
             Check(s.Find<Button>("Run").ActualHeight>=35 && s.Find<Button>("Stop").ActualHeight>25,"compact controls");
             press("Run");press("Stop");Pump(450);
             Check(s.Find<TextBlock>("Count").Text.EndsWith("1 / 3"),"stop prevents next action");
@@ -415,7 +432,7 @@ namespace Jixiang
             s=Shell.Current;
             Scenario(15,!s.Find<Button>("Run").IsVisible && s.Find<TextBox>("TaskInput").Text=="Safe");
             s.Find<TextBox>("TaskInput").Clear();
-            Check(Ui.English && s.View.Title=="Jixiang Desktop Assistant","switch to English");
+            Check(Ui.English && s.View.Title=="Jixiang AI Desktop Assistant","switch to English");
             Check(s.Find<Button>("Preview").Content.ToString()=="Preview","English buttons");
             Check(s.Find<TextBox>("Request").Text=="Check Photos then check Subtitles","English example");
             Render(s,"en-home");
@@ -458,10 +475,11 @@ namespace Jixiang
             UiTarget(s,press);
             s.View.Width=s.View.MinWidth;s.View.Height=s.View.MinHeight;
             press("Reset");press("Preview");Pump(100);Render(s,"en-compact");
+            CheckBrand(s,"Jixiang AI Desktop Assistant");
             Check(s.Find<Button>("Run").ActualHeight>=35 && s.Find<Button>("Stop").ActualHeight>25,"compact English controls");
             s.Find<TextBox>("TaskInput").Text="Keep me";
             press("Locale");Pump(200);s=Shell.Current;
-            Check(!Ui.English && s.View.Title=="即象桌面助手" && s.Find<TextBox>("TaskInput").Text=="Keep me","switch back, preserve draft");
+            Check(!Ui.English && s.View.Title=="即象AI桌面助手" && s.Find<TextBox>("TaskInput").Text=="Keep me","switch back, preserve draft");
             Scenario(15,!s.Find<Button>("Run").IsVisible && s.Find<TextBox>("TaskInput").Text=="Keep me");
             Check(!s.Find<Button>("Run").IsVisible,"switch invalidates previous plan");
             s.View.Close();app.Shutdown();

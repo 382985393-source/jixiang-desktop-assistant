@@ -2,16 +2,18 @@
 
 The desktop program runs as the current user. It does not install a service, request elevation, bind a listening port, register a global input hook, launch a shell or retry actions automatically. The build and test programs are separate. Tests start another copy of the test fixture and a temporary loopback HTTP server.
 
-## Version 1.0.0-rc.3
+## Version 1.0.0-rc.5
 
+- In guide mode, dictation stays local even if you configured a transcription service. Editing a command discards old choices. Partial control reads cannot authorize or run actions. A moved window, changed control or ambiguous identity requires another review. A spoken stop cannot recall actions already sent.
 - A global shortcut is optional and off by default. It uses Windows hotkey registration without keyboard hooks. The current-window modes inspect the foreground target on demand, without taking pictures or calling configured models. The numbered overlay does not accept input. Anyone looking at your screen can see the preview.
 - Choosing a voice shortcut authorizes up to ten seconds of local audio each time you press it. Press again to finish or switch windows to cancel. A microphone trial records up to five seconds. The synthetic sample uses no microphone. Stop during offline recognition discards late output. Spoken stops apply after recognition.
 - Two draft texts and their originals remain in process memory for the session. Only **Copy only** writes the draft to the system clipboard, where history or sync may retain it. An explicit move into the command editor makes text eligible for normal command or model review. Never dictate secrets.
 - Guarded writing requires a stable, readable, empty, labelled, single-line native Edit control and a separate confirmation. A focus, process, window, label or value change can block a write. Checks and the write are separate operations. Verify the target yourself. A readback mismatch or timeout after dispatch requires review. There is no automatic retry or submit. Disable the shortcut in shared environments.
 - A dry run uses current control data. Saved routines retain fingerprints, action order, optional pin, phrase and language. Draft text, microphone samples and prior permissions are excluded. A configuration without a shortcut defaults to off.
 
-## 中文 · 1.0.0-rc.3
+## 中文 · 1.0.0-rc.5
 
+- 即使已配置转写服务，指引期间也只在本机听写。编辑指令会清除旧候选。控件读取不全时无法授权或执行。窗口移动、控件变化或目标不唯一时需要重新核对。口头停止无法撤回已经发出的操作。
 - 全局快捷键默认关闭，通过系统注册，无键盘钩子。仅在主动唤起时识别当前窗口，快捷模式不截图、不请求已配置的模型。标记层不接收输入。旁人可能看见预览。
 - 选择语音快捷模式后，每次按键最多在本机录音 10 秒，再按结束，切窗取消。主动试说最长 5 秒，无麦演练不收音。离线推理期间停止会丢弃晚到的结果。口头停止要等识别完成才生效。
 - 两份草稿及原文仅在会话内保留。只有点「仅复制」才写入系统剪贴板，系统历史或同步可能留存。主动移至指令框后可进入原有指令预览或模型确认流程。请勿听写秘密信息。

@@ -15,10 +15,10 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: AssemblyTitle("Jixiang Desktop Assistant")]
-[assembly: AssemblyProduct("Jixiang Desktop Assistant")]
-[assembly: AssemblyVersion("1.0.0.2")]
-[assembly: AssemblyInformationalVersion("1.0.0-rc.3")]
+[assembly: AssemblyTitle("Jixiang AI Desktop Assistant")]
+[assembly: AssemblyProduct("Jixiang AI Desktop Assistant")]
+[assembly: AssemblyVersion("1.0.0.5")]
+[assembly: AssemblyInformationalVersion("1.0.0-rc.5")]
 
 namespace Jixiang
 {
@@ -37,7 +37,7 @@ namespace Jixiang
                 };
                 return app.Run(shell.View);
             } catch(Exception) {
-                MessageBox.Show(Ui.T("启动失败，请检查 Windows 桌面组件和 .NET Framework 4.8。"),Ui.T("即象桌面助手"));
+                MessageBox.Show(Ui.T("启动失败，请检查 Windows 桌面组件和 .NET Framework 4.8。"),Ui.T("即象AI桌面助手"));
                 return 1;
             }
         }
@@ -114,7 +114,7 @@ namespace Jixiang
             Input.TextChanged+=(s,e)=>{
                 Visible(Btn("Sample"),true);Visible(Btn("Sample2"),target.Practice);
                 Visible(Text("Hint"),Input.Text.Length==0);
-                if(marked.Count>0 && !busy){marked.Clear();if(current.Picture!=null)Paint();}
+                if(marked.Count>0 && !busy){ClearMarks();if(current.Picture!=null)Paint();}
                 if(!busy && !preparing && speech==null && (plan!=null || Steps.Children.Count!=0)) ResetPlan();
             };
             Input.KeyDown+=(s,e)=>{if(e.Key==Key.Enter && !busy && speech==null) {e.Handled=true;Preview();}};
@@ -135,7 +135,7 @@ namespace Jixiang
                 if(busy || current==null || target.Practice || speech!=null || preparing)return;
                 choices=null;ResetPlan();
                 var matches=ManualGuide.Filter(current.Items,filter.Text).ToList();
-                List.ItemsSource=matches;marked.Clear();
+                List.ItemsSource=matches;ClearMarks();
                 if(matches.Count==1 && filter.Text.Trim()!="")Highlight(matches[0]);
                 Text("Details").Text=matches.Count+" / "+current.Items.Count;
             };
@@ -182,6 +182,7 @@ namespace Jixiang
             Input.IsReadOnly=!idle;
             TaskBox.IsEnabled=idle;
             List.IsEnabled=Find<TextBox>("FilterList").IsEnabled=idle;
+            Steps.IsEnabled=choices==null || idle;
             Live.IsEnabled=idle && profiles.Options.Engine==0 && !profiles.Options.Hold;
             Btn("Talk").IsEnabled=(!busy && !preparing) || nativeCapture;
             Text("TalkLabel").Text=nativeCapture || speech!=null?Ui.T("结束收音   F8"):preparing?Ui.T("准备中…"):Ui.T("说指令   F8");
@@ -193,13 +194,14 @@ namespace Jixiang
             Visible(Btn("Run"),!guiding && plan!=null && index<plan.Count);
             Text("Mode").Text=profiles.Items.Count==0?Ui.T("本地指令"):Ui.T("模型已配置");
             Btn("Ask").Content=current.Picture==null?Ui.T("交给模型"):Ui.T("连同截图提问");
-            Btn("Dictate").Content=recording!=null?Ui.Pick("结束录音","Finish audio"):profiles.Speech==null?Ui.T("自由听写"):Ui.Pick("模型听写","AI dictation");
+            Btn("Dictate").Content=recording!=null?Ui.Pick("结束录音","Finish audio"):
+                guiding?Ui.Pick("本地听写","Local dictation"):profiles.Speech==null?Ui.T("自由听写"):Ui.Pick("模型听写","AI dictation");
             Btn("Dictate").IsEnabled=idle || (recording!=null && (!nativeCapture || nativeDictate));
             if(nativeCapture && !nativeDictate)Btn("Dictate").Content=Ui.Pick("听写","Dictate");
             Visible(Btn("Discard"),current.Picture!=null);
             Visible(Live,target.Practice && profiles.Options.Engine==0 && !profiles.Options.Hold);
             Visible(Btn("Arm"),!target.Practice);
-            Btn("Arm").IsEnabled=idle && !guiding && current.Picture==null && List.SelectedItems.Count>0 &&
+            Btn("Arm").IsEnabled=idle && !guiding && !current.Partial && current.Picture==null && List.SelectedItems.Count>0 &&
                 List.SelectedItems.Count<=6 && List.SelectedItems.Cast<Item>().All(i=>i.Kind!="write");
             Btn("Sample").Content=target.Practice?Ui.T("试试两步指令"):Ui.T("选取首个控件");
             Visible(Btn("Sample2"),target.Practice);
@@ -207,13 +209,13 @@ namespace Jixiang
             Visible(Btn("Reset"),target.Practice);
             Visible(Find<Border>("Practice"),target.Practice);
             Visible(Find<Grid>("External"),!target.Practice);
-            foreach(var cb in checklist) cb.IsEnabled=idle && (!guiding || (manual!=null && !manual.Done));
+            foreach(var cb in checklist) cb.IsEnabled=idle && (!guiding || notes!=null || (manual!=null && !manual.Done));
             ManualState(idle);
             ToolbarState(idle);
         }
         void Cancel(string message) {
             if(quick!=null){EndQuick(message);return;}
-            recent.Clear();choices=null;
+            recent.Clear();choices=null;ClearMarks();
             if(running!=null) running.Cancel();
             CancelRecording();
             EndSpeech();
@@ -221,7 +223,8 @@ namespace Jixiang
             if(!target.Practice) Discard();
             Status(message);
         }
-        void ResetPlan() {
+        void ResetPlan(bool keepCandidates=false) {
+            if(!keepCandidates)choices=null;
             manual=null;notes=null;needsReview=false;plan=null; index=0; Steps.Children.Clear();
             Visible(Find<StackPanel>("Empty"),true);
             Text("Progress").Text="";
@@ -254,6 +257,7 @@ namespace Jixiang
             State();
         }
         void Present(List<Step> steps) {
+            if(current.Partial)throw new Notice(Ui.Pick("控件读取不全，请缩小范围后重新读取。","Incomplete control list. Narrow the view and refresh."));
             if(guiding){Explain(steps);return;}
             plan=steps;index=0;DrawSteps();
             if(mini){ToolbarState(true);return;}
@@ -385,13 +389,13 @@ namespace Jixiang
         }
         void Change(Target t) {
             Cancel(Ui.T("已切换窗口。"));
-            inverse=null;receipts.Clear();marked.Clear();target=t;Picker.ToolTip=t.Display;Input.Clear();
+            inverse=null;receipts.Clear();ClearMarks();target=t;Picker.ToolTip=t.Display;Input.Clear();
             current=new Frame();List.ItemsSource=null;
             if (t.Practice) {current=PracticeFrame();Sample(false);}
             Read(false);
         }
         void Discard() {
-            marked.Clear();current.Picture=null;
+            ClearMarks();current.Picture=null;
             if(!target.Practice) Text("Details").Text=current.Items.Count+Ui.T(" 个控件")+(current.Partial?Ui.T(" · 部分读取"):"")+Ui.T(" · 不含截图");
             Find<Canvas>("ImageCanvas").Children.Clear();Photo(false);State();
         }
@@ -434,7 +438,7 @@ namespace Jixiang
             Photo(true);
         }
         void SetFrame(Frame f) {
-            choices=null;marked.Clear();current=f;Find<TextBox>("FilterList").Clear();List.ItemsSource=f.Items;
+            choices=null;ClearMarks();current=f;Find<TextBox>("FilterList").Clear();List.ItemsSource=f.Items;
             if(f.Picture==null)Find<Canvas>("ImageCanvas").Children.Clear();
             if(f.Picture!=null) Paint();else Photo(false);
             Text("Details").Text=f.Items.Count+Ui.T(" 个控件")+(f.Partial?Ui.T(" · 部分读取"):"")+(f.Picture==null?Ui.T(" · 不含截图"):Ui.T(" · 含截图"));

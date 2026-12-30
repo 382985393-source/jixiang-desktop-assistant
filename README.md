@@ -1,35 +1,35 @@
-# 即象桌面助手 · Jixiang Desktop Assistant
+# 即象AI桌面助手 · Jixiang AI Desktop Assistant
 
-**Windows x64 · 1.0.0-rc.3 source candidate**　Build the Source code ZIP first. Check the version in the title bar. First launch uses no network, download or microphone.
+**Windows x64 · 1.0.0-rc.5 release candidate**　Build from source or open `Jixiang AI Desktop Assistant.exe` in the extracted English portable folder. Check the version in the title bar. First launch uses no network, download or microphone.
 
 [Earlier portable ZIP · v0.3.0](https://github.com/382985393-source/jixiang-desktop-assistant/releases/tag/v0.3.0) runs the previous portable edition. Compare `Get-FileHash .\JixiangDesktopAssistant-0.3.0-Windows-x64.zip` with the release SHA-256 `b8fbdcbf8bbbeb08376583b75036feb56bfdc12a836a3f5add48e5861ce490e7`. Keep versions in separate folders and open the earlier folder to roll back.
 
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [Community License 1.0](LICENSE)
 
-**Voice control for one Windows window.** Pick a window, inspect its controls, then say or type the action. Jixiang Desktop Assistant uses Windows UI Automation to invoke buttons, fill fields and toggle checkboxes without moving the pointer. Basic commands and speech recognition work offline. Choose the English or Simplified Chinese edition. Both include a language switch.
+**Control a Windows app by voice or ask AI about a screenshot.** Choose a window, then speak or type a command. Connect a local or hosted vision model to ask about the window. Review the screenshot before sending it and confirm suggested steps before they run. Basic voice controls and dictation work offline.
 
-选一个窗口，用中文说出要做的事。可以先看每一步，也可以预先选定几个控件，在 30 秒内说一项、做一项。每项授权只用一次。基础操作无需账号或模型。
+用中文说出要操作的窗口控件，或截取所选窗口，向已配置的视觉模型提问。发送前可核对截图，执行前可查看步骤。基础语音控制可离线使用。
 
 ![Choose one window, review two controls and use each permission once](docs/voice.en.svg)
 
 ## License and attribution
 
-**v1.0.0-rc.3 · Source available** · [Community License 1.0](LICENSE) · [Attribution and prior MIT notice](NOTICE.md)
+**v1.0.0-rc.5 · Source available** · [Community License 1.0](LICENSE) · [Attribution and prior MIT notice](NOTICE.md)
 
 Personal use, learning, modification, internal business use and free sharing are free of charge. Paid resale, rebranding for sale, bundling with a paid product and paid SaaS require a separate written commercial license. Optional official services may cost extra. Use this repository’s Issues to request a private contact channel. Do not post sensitive information.
 
 See the bottom of Model settings and the page guide footer for attribution. Modified versions must retain the original name, visible copyright credit, license and notices, describe changes and be labeled unofficial. Do not impersonate the project or misuse its name or logo. Prior MIT grants and third-party terms remain unchanged.
 
-## Build 1.0.0-rc.3 from source
+## Build 1.0.0-rc.5 from source
 
 Use an interactive Windows 10 22H2 or Windows 11 x64 desktop with .NET Framework 4.8. No NuGet restore or administrator rights are needed. To build from source, download the source ZIP, extract it to a fresh directory and run these commands there.
 
 ```bat
 .\build.cmd
-.\out\Jixiang.en.exe
+.\out\JixiangAIDesktopAssistant.en.exe
 ```
 
-The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified Chinese). Click **中文** or **English** in the title bar to switch. Switching keeps checklist entries, typed drafts and session settings. It clears the preview, discards the image and returns to the practice window. An external window must be selected again.
+The build produces both `JixiangAIDesktopAssistant.en.exe` (English) and `JixiangAIDesktopAssistant.exe` (Simplified Chinese). Click **中文** or **English** in the title bar to switch. Switching keeps checklist entries, typed drafts and session settings. It clears the preview, discards the image and returns to the practice window. An external window must be selected again.
 
 ## Try the candidate
 
@@ -40,7 +40,7 @@ The build produces both `Jixiang.en.exe` (English) and `Jixiang.exe` (Simplified
 5. **Correct a choice.** Within 30 seconds of seeing duplicate candidates, say “wait, the second one” or “use the second one” and preview again. Only the first four choices in the current set can be corrected this way. Refresh after a window change. Under **Glossary**, add `Mayple=Maple` for dictation only. Commands and service destinations stay unchanged.
 6. **Reuse verified steps.** Check two items in practice mode. Under **Routines**, choose 2–4 consecutive verified actions from the dropdown, name the routine and add it. **Dry run** only reads. Satisfied steps are skipped. A missing, ambiguous or reordered target blocks the whole routine. Apply to keep changes.
 
-7. **Follow a guide.** Reset the practice list, choose **Guide me** and **Show steps**. Check Photos yourself, then choose **Check step**. Repeat for Subtitles. Only toggles, selections, expand and collapse have verifiable states. **I'll do it** drops permissions and keeps instructions. **Stop** clears the session. Use the control list to filter names and sections without changing numbers.
+7. **Follow a guide.** Reset the practice list, choose **Guide me** and **Show steps**. Check Photos yourself, then choose **Check step**. Repeat for Subtitles. Only toggles, selections, expand and collapse have verifiable states. **I'll do it** drops permissions and keeps instructions. **Stop** clears the session. Filter by label, section or exact number such as `#1`. A correction like “wait, the first one” uses the visible choices and keeps the original number. Editing the command clears pending choices. Dictation stays local while guiding.
 8. **Personalize.** In Routines select a verified sequence, check **Pin to mini bar**, enter a phrase such as `morning plan` with English recognition, then choose **Update routine** and **Apply**. The pin opens guidance. A personal phrase requests a preview. Numbers, command words, some homophones and duplicates are rejected. Change the recognition language to disable a phrase in the other language. After a failed dry run pick a replacement, name the copy and recheck. The original stays available. A copy needs a new verified sequence to pin it.
 9. **Optional browser pilot.** See the [Page guide instructions](docs/Pilot.md). The desktop app has no extension dependency.
 
@@ -69,11 +69,11 @@ Numbers count rows in the current list. For example, `click #2` refers to row tw
 
 ## One-minute exercise
 
-- **Guide me**. Reset the list, turn on the guide, enter `Where is Photos?` and choose **Show steps**. The checklist stays unchanged. For a selected window, capture it manually to see numbered highlights. Choose a number for duplicate labels. Refresh after the window moves or changes. Exiting clears the guide image and requires a fresh preview.
+- **Guide me**. Reset the list, turn on the guide, enter `Where is Photos?` and choose **Show steps**. The checklist stays unchanged. For numbered highlights, capture the selected window before entering the guide. Choose a number for duplicate labels. Refresh after the window moves or changes. Exiting clears the guide image and requires a fresh preview.
 - **Routines**. Exit the guide and preview `Check Photos then check Subtitles`. Open Routines, name it Morning, choose **Add** and apply. Enter `routine Morning` to preview again. Keep up to 20 named routines of 2–4 toggles, selections or expansions. Choose the window each time. The assistant matches controls again, skips satisfied states and stops for missing, reordered or ambiguous targets. Typing, clicks, scrolling and approvals cannot be saved in routines.
 - **Review**. The assistant reads back supported checkbox, selection and expansion states. Typing, ordinary clicks and scrolling require a visual check. If more steps remain, choose **Reviewed · Preview remaining steps** and confirm separately. Refreshing never retries an action. A verified control state cannot prove that a transaction completed.
 - **History**. Review the last 24 actions for this target, including control number, operation, outcome, observable state and elapsed time. After a verified single toggle or expansion, **Undo preview** checks the target again before offering a reverse action. Confirm separately. Changing windows clears history.
-- **Mini bar**. Check the target and status, stop or expand to review. Keyboard shortcuts work while the assistant has focus.
+- **Mini bar**. Check the target and status, stop or expand to review. F8 works while the assistant has focus.
 - Under **Speech & devices**, enable hold-to-talk for F8 and release to preview. Repeat negative or incomplete commands.
 
 ## Model settings

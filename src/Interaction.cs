@@ -120,7 +120,7 @@ namespace Jixiang
         }
         void Arm() {
             var item=List.SelectedItem as Item;
-            if (guiding || target.Practice || busy || speech!=null || preparing || item==null ||
+            if (guiding || current.Partial || target.Practice || busy || speech!=null || preparing || item==null ||
                 item.Kind=="write" || current.Picture!=null) return;
             try {
                 var selected=List.SelectedItems.Cast<Item>().ToList();
@@ -142,9 +142,8 @@ namespace Jixiang
             if(nativeCapture){FinishNative();return;}
             if(speech!=null || preparing) {EndSpeech();Status(Ui.T("已停止收音。"));return;}
             if(busy || !View.IsActive) return;
-            ResetPlan();
+            ResetPlan(!dictate && permit==null);
             if(target.Practice) current=PracticeFrame();
-            if(dictate || permit!=null)choices=null;
             if(!dictate && current.Items.Count==0) {Status(Ui.T("没有可用控件，可改用自由听写。"));return;}
             if(permit==null && profiles.Options.Engine>0){StartNative(dictate,hold);return;}
             activePass=permit;holding=hold;heldFinal=null;

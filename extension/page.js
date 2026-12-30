@@ -1,7 +1,7 @@
 // Serialized into the top frame's isolated world by the popup. No page events are dispatched.
-function guidePage() {
+function guidePage(session) {
   'use strict'
-  if (self !== top || !/^https?:$/.test(location.protocol) || document.hidden ||
+  if (typeof session !== 'string' || !session || self !== top || !/^https?:$/.test(location.protocol) || document.hidden ||
       document.contentType !== 'text/html') return false
   const unsafe = /密码|密钥|验证码|登录|付款|支付|银行卡|转账|钱包|pass(word|code|key)|sign[ -]?in|log[ -]?in|credit card|security code|payment|checkout|banking|wallet|verification code|\botp\b/i
   const protectedPage = () => unsafe.test(document.title) ||
@@ -18,7 +18,7 @@ function guidePage() {
   const nodes = document.querySelectorAll('button,[role=button],[role=checkbox],[role=tab],[role=radio],[role=switch]')
   if (nodes.length > 500) return false
   for (const el of nodes) {
-    if (!(el instanceof HTMLElement) || el.closest('iframe,frame,input,textarea,select,[contenteditable],[hidden],[inert],[aria-hidden=true],[aria-disabled=true],:disabled') ||
+    if (!(el instanceof HTMLElement) || !el.parentElement || el.closest('iframe,frame,input,textarea,select,[contenteditable],[hidden],[inert],[aria-hidden=true],[aria-disabled=true],:disabled') ||
         el.querySelector('input,select,textarea,[contenteditable]') ||
         !el.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue
     const role = el.getAttribute('role') || 'button'
@@ -59,7 +59,7 @@ function guidePage() {
       })
   }
   function connect(p) {
-    if (p.name !== 'local-guide' || p.sender.id !== chrome.runtime.id ||
+    if (p.name !== session || !p.sender || p.sender.id !== chrome.runtime.id ||
         p.sender.url !== chrome.runtime.getURL('popup.html') || port || done) return
     port = p
     port.onDisconnect.addListener(clear)
@@ -87,7 +87,7 @@ function guidePage() {
         root.append(layer)
       } finally { watch() }
     })
-    port.postMessage(choices.map(x => x.info))
+    try { port.postMessage(choices.map(x => x.info)) } catch { clear() }
   }
   function watch() { observer.observe(document, {attributes:true, childList:true, subtree:true, characterData:true}) }
   watch()

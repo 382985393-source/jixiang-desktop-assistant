@@ -3,9 +3,10 @@ const get = id => document.getElementById(id)
 let en = !navigator.language.startsWith('zh'), rows = [], port, selected = 0, state = 'opening'
 const t = (zh, english) => en ? english : zh
 function render() {
-  get('credit').textContent = t('即象桌面助手 · 社区许可 1.0', 'Jixiang Desktop Assistant · Community License 1.0') + ' · © 2026 Jixiang Desktop Assistant contributors'
+  get('credit').textContent = t('本页指引 · 社区许可 1.0', 'Page guide · Community License 1.0') + ' · © 2026 Jixiang Desktop Assistant contributors'
   document.documentElement.lang = en ? 'en' : 'zh-CN'
-  get('title').textContent = t('本页指引', 'Page guide')
+  get('title').textContent = t('即象AI桌面助手', 'Jixiang AI Desktop Assistant')
+  document.title = get('title').textContent + t(' · 本页指引', ' · Page guide')
   get('language').textContent = en ? '中文' : 'English'
   get('end').textContent = t('结束', 'End')
   const hint = t('筛选名称或区域', 'Filter by label or section')
@@ -19,7 +20,8 @@ function render() {
     ended: t('已结束。请重新打开指引。', 'Session ended. Reopen to refresh.')
   }[state]
   const q = get('filter').value.trim().toLowerCase()
-  const matches = rows.filter(x => [x.label,x.area,'#'+x.id].some(v => v.toLowerCase().includes(q)))
+  const matches = /^#\d+$/.test(q) ? rows.filter(x => '#'+x.id === q)
+    : rows.filter(x => [x.label,x.area].some(v => v.toLowerCase().includes(q)))
   get('list').replaceChildren()
   const names = {button:'按钮',checkbox:'勾选框',radio:'单选项',switch:'开关',tab:'标签页'}
   for (const x of matches) {
@@ -37,11 +39,15 @@ function render() {
       if (state !== 'ready') return
       selected = x.id
       for (const node of get('list').children) node.setAttribute('aria-pressed', String(node === b))
-      port.postMessage(selected)
+      post(selected)
     }
     get('list').append(b)
   }
   get('summary').textContent = rows.length ? matches.length+' / '+rows.length : ''
+}
+function post(id) {
+  if (!port || state !== 'ready') return
+  try { port.postMessage(id) } catch { end('ended') }
 }
 function end(reason) {
   const active = port
@@ -57,16 +63,19 @@ get('end').onclick = () => { end('ended'); window.close() }
 get('language').onclick = () => { en = !en; render() }
 get('filter').oninput = () => {
   selected = 0
-  if (port) port.postMessage(0)
+  post(0)
   render()
 }
 async function begin() {
   render()
   try {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true})
-    const [frame] = await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:guidePage})
+    if (state !== 'opening') return
+    const session = 'local-guide-' + crypto.randomUUID()
+    const [frame] = await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:guidePage,args:[session]})
+    if (state !== 'opening') return
     if (!frame.result || !frame.documentId) return end('blocked')
-    port = chrome.tabs.connect(tab.id,{name:'local-guide', documentId:frame.documentId})
+    port = chrome.tabs.connect(tab.id,{name:session, documentId:frame.documentId})
     port.onDisconnect.addListener(() => { void chrome.runtime.lastError; if (port) end('ended') })
     port.onMessage.addListener(items => {
       if (!port || state !== 'opening' || !Array.isArray(items)) return end('ended')
@@ -76,6 +85,6 @@ async function begin() {
       get('filter').focus()
     })
     setTimeout(() => { if (state === 'opening') end('ended') }, 3000)
-  } catch { end('blocked') }
+  } catch { if (state === 'opening') end('blocked') }
 }
 begin()

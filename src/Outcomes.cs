@@ -30,7 +30,7 @@ namespace Jixiang
         public static bool Matches(Step s,Frame view) {
             if(view==null || view.Partial || !Observable(s.Verb))return false;
             var same=view.Items.Where(i=>i.Identity==s.Identity).Take(2).ToArray();
-            if(same.Length!=1)return false;
+            if(same.Length!=1 || !s.SameTarget(same[0],true))return false;
             Item item=same[0];
             switch(s.Verb) {
                 case "check":return item.Checked==true;
@@ -81,7 +81,7 @@ namespace Jixiang
             string evidence="";
             if(Attempt.Observable(step.Verb)) {
                 var match=Frame==null || Frame.Partial?new Item[0]:Frame.Items.Where(i=>i.Identity==step.Identity).Take(2).ToArray();
-                evidence="   ·   "+(match.Length==1?match[0].Caption:Ui.Pick("未读到状态","State unavailable"));
+                evidence="   ·   "+(match.Length==1 && step.SameTarget(match[0],true)?match[0].Caption:Ui.Pick("未读到状态","State unavailable"));
             }
             return "#"+step.Id+"  "+Ui.T(Rules.Chinese(step.Verb))+"   ·   "+Label+evidence+"   ·   "+Milliseconds+" ms";
         }
@@ -110,7 +110,8 @@ namespace Jixiang
                     token.ThrowIfCancellationRequested();
                     result.Frame=await Attempt.Observe(step,()=>Limited(()=>Desktop.Read(selected,false,token),source),token);
                     token.ThrowIfCancellationRequested();
-                    result.State=Attempt.Matches(step,result.Frame)?ResultKind.Verified:ResultKind.Review;
+                    result.State=result.Frame!=null && snapshot.Area==result.Frame.Area && Attempt.Matches(step,result.Frame)
+                        ?ResultKind.Verified:ResultKind.Review;
                 } catch(Exception ex) {
                     result.State=ticket.Failure(ex is OperationCanceledException);
                     if(result.State==ResultKind.Blocked && ex is Notice)result.Reason=ex.Message;

@@ -24,12 +24,16 @@ namespace Jixiang
         }
         public void Revoke(){pending.Clear();}
         public bool StillMatches(Frame fresh) {
-            return pending.All(s=>fresh.Items.Count>=s.Id && fresh.ById(s.Id).Identity==s.Identity &&
+            return fresh!=null && !fresh.Partial && fresh.Area==Original.Area && pending.All(s=>fresh.Items.Count>=s.Id &&
+                s.SameTarget(fresh.ById(s.Id)) && fresh.Items.Count(i=>i.Identity==s.Identity)==1 &&
                 fresh.ById(s.Id).Checked==s.WasChecked && fresh.ById(s.Id).Selected==s.WasSelected &&
                 fresh.ById(s.Id).Actions.Split('|').Contains(s.Verb));
         }
         public Step Use(Target window,string text,float score) {
             if(DateTime.UtcNow>=Until || window!=Window) throw new Notice(Ui.T("本次语音授权已结束。"));
+            if(Voice.StopWord(text) || SpeechCorrection.IsUncertain(text) || !StillMatches(Original)){
+                Revoke();throw new Notice(Ui.T("本次语音授权已结束。"));
+            }
             var result=Commands.Parse(Original,text);
             if(result.Count!=1) throw new Notice(Ui.T("每次只说一项操作。"));
             var step=pending.FirstOrDefault(s=>Voice.MatchesPermission(s,result[0],score));
@@ -102,10 +106,11 @@ namespace Jixiang
         public static bool MatchesPermission(Step permission,Step next,float score) {
             return permission!=null && next!=null && score>=0.86f && permission.Verb!="write" &&
                 next.Identity==permission.Identity && next.Verb==permission.Verb &&
+                next.Region==permission.Region && next.Bounds==permission.Bounds &&
                 next.WasSelected==permission.WasSelected && next.WasChecked==permission.WasChecked && next.Id==permission.Id;
         }
         public static bool StopWord(string text) {
-            return new[]{"停止","取消","等一下","wait","stop","cancel"}.Contains(text.Trim().TrimEnd('。','.').ToLowerInvariant());
+            return new[]{"停止","取消","等一下","wait","stop","cancel"}.Contains(text.Trim().TrimEnd('。','.','！','!','？','?',',','，',' ','、').ToLowerInvariant());
         }
     }
 }

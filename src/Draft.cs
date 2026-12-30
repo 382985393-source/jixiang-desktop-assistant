@@ -51,18 +51,24 @@ namespace Jixiang
     sealed class Candidates
     {
         readonly Item[] items;
+        Item[] visible;
         readonly Target original;
         readonly string verb;
         readonly DateTime expires;
         public Candidates(Target target,Ambiguous ex) {
-            original=target;items=ex.Choices;verb=ex.Verb;
+            original=target;visible=items=ex.Choices;verb=ex.Verb;
             expires=DateTime.UtcNow.AddSeconds(30);
         }
+        public System.Collections.Generic.List<Item> Filter(string query) {
+            visible=ManualGuide.Filter(items,query).ToArray();
+            return visible.ToList();
+        }
         public Step Select(Target target,Frame frame,int n) {
-            if(target!=original || n<1 || n>items.Length || DateTime.UtcNow>expires || frame.Partial ||
+            if(target!=original || n<1 || n>visible.Length || DateTime.UtcNow>expires || frame.Partial ||
                 verb=="write" || !items.All(i=>i.Id>=1 && i.Id<=frame.Items.Count && frame.ById(i.Id).Identity==i.Identity &&
+                frame.ById(i.Id).Region==i.Region && frame.ById(i.Id).Bounds==i.Bounds && frame.ById(i.Id).Kind==i.Kind &&
                 frame.ById(i.Id).Checked==i.Checked && frame.ById(i.Id).Selected==i.Selected))return null;
-            var item=frame.ById(items[n-1].Id);
+            var item=frame.ById(visible[n-1].Id);
             if(item.Kind=="write")return null;
             return new Step(item,verb??(item.Kind=="check" && item.Checked==true?"uncheck":item.Kind=="scroll"?"down":item.Kind));
         }
@@ -86,7 +92,7 @@ namespace Jixiang
             var previous=choices;choices=null;
             if(!target.Practice && !Desktop.InPlace(target,current))previous=null;
             if(busy){Cancel(Ui.Pick("已停止。请核对已发出的操作。","Stopped. Review any action already sent."));return true;}
-            EndSpeech();ResetPlan();marked.Clear();
+            EndSpeech();ResetPlan();ClearMarks();
             try {
                 if(previous!=null && (target.Practice || Desktop.InPlace(target,current))) {
                     var step=previous.Select(target,current,n);

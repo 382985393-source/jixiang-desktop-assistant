@@ -37,7 +37,7 @@ namespace Jixiang
             Btn("History").Click+=(s,e)=>Studio(2);
             Btn("Guide").Click+=(s,e)=>{
                 if(busy || speech!=null || preparing)return;
-                choices=null;guiding=!guiding;ResetPlan();marked.Clear();
+                choices=null;guiding=!guiding;ResetPlan();ClearMarks();
                 if(current.Picture!=null){if(guiding)Paint();else Discard();}
                 Status(guiding?Ui.Pick("只读指引 · 输入动作或选择控件，再查看指引。","Guide only · Enter a command or select a control, then preview."):
                     Ui.Pick("已退出指引，请重新预览并确认。","Guide closed. Preview and confirm again."));
@@ -95,9 +95,13 @@ namespace Jixiang
             }
             Visible(Find<Grid>("Full"),!mini);Visible(Find<Border>("Strip"),mini);State();
         }
-        void Mark(IEnumerable<Item> choices) {
+        void ClearMarks() {
             marked.Clear();
-            foreach(var i in choices)marked.Add(i.Id);
+            foreach(var item in current.Items)item.Highlighted=false;
+        }
+        void Mark(IEnumerable<Item> choices) {
+            ClearMarks();
+            foreach(var i in choices){marked.Add(i.Id);i.Highlighted=true;}
             if(current.Picture!=null){Photo(true);Paint();}
             else if(!target.Practice && marked.Count!=0)List.ScrollIntoView(current.ById(marked.First()));
         }
@@ -107,17 +111,19 @@ namespace Jixiang
             Mark(ex.Choices);
             Text("PlanTitle").Text=Ui.Pick("请选择编号","Choose a number");
             Visible(Find<StackPanel>("Empty"),false);
+            var active=choices;
             var search=new TextBox{MaxLength=64,Height=32,Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,0,4)};
             System.Windows.Automation.AutomationProperties.SetName(search,Ui.Pick("筛选名称或区域","Filter name or section"));
             Steps.Children.Add(search);
             Action filter=()=>{
                 while(Steps.Children.Count>1)Steps.Children.RemoveAt(1);
-                var matches=ManualGuide.Filter(ex.Choices,search.Text).ToList();
+                if(choices!=active)return;
+                var matches=active.Filter(search.Text);
                 Text("Progress").Text=matches.Count+" / "+ex.Choices.Length;
                 foreach(var match in matches) {
                     var b=new Button{Content=match.Location,HorizontalContentAlignment=HorizontalAlignment.Left,
                         Margin=new Thickness(0,3,0,3),ToolTip=match.Location};
-                    b.Click+=(s,e)=>{if(choices!=null)Highlight(match);};
+                    b.Click+=(s,e)=>{if(choices==active && Steps.Children.Contains(b))Highlight(match);};
                     Steps.Children.Add(b);
                 }
                 if(matches.Count==1)Highlight(matches[0]);else Mark(matches);
