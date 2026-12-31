@@ -1,4 +1,4 @@
-# 即象AI桌面助手 · Jixiang AI Desktop Assistant
+# Jixiang AI Desktop Assistant · Offline Windows voice control, dictation and screenshot Q&A
 
 [中文使用说明](README.zh-CN.md) · [Safety and privacy](SECURITY.md) · [Release notes](CHANGELOG.md) · [Community License 1.0](LICENSE)
 
@@ -14,11 +14,19 @@ Jixiang AI Desktop Assistant supports offline voice control and dictation in Eng
 
 ### When does a spoken command run?
 
-Push-to-talk and optional offline models produce previews only. Live voice authorization still requires Windows speech recognition. First launch does not activate the microphone or download a model.
+In Jixiang AI Desktop Assistant, push-to-talk and optional offline models produce previews only. Live voice authorization still requires Windows speech recognition. First launch does not activate the microphone or download a model.
 
 ### What does the vision model receive when I ask about an app?
 
 Configure a local or hosted vision model, then capture the selected window manually. Review the screenshot and destination before sending. Suggested actions require your confirmation before they run.
+
+### Can I find a button in a Windows app without using the microphone?
+
+In Jixiang AI Desktop Assistant, open Speech & devices → Shortcut and choose Numbers mode. Assign a shortcut, switch to the target window and press it to label recognized controls. This mode leaves the microphone off. If controls are missing, select the window again and refresh.
+
+### How can I check dictated text before using it in another app?
+
+Choose free dictation in Jixiang AI Desktop Assistant, then open the draft to review the text. To try the recognizer without recording your voice, use Run sample under Speech & devices. Select the microphone test only when you want to record.
 
 ### Returning to an earlier version
 
